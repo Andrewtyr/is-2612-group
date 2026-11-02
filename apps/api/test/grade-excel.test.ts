@@ -55,4 +55,32 @@ describe('academy Excel report', () => {
       needsReview: true,
     });
   });
+
+  it('recognizes a report whose used range begins at B2', () => {
+    const sheet = {} as XLSX.WorkSheet;
+    XLSX.utils.sheet_add_aoa(
+      sheet,
+      [
+        ['Табель успеваемости за Сентябрь месяц'],
+        ['Студент:', 'Иванов Иван'],
+        [],
+        ['Дисциплина', '', '1', '2'],
+        ['Русский язык', '', '5', '4'],
+      ],
+      { origin: 'B2' },
+    );
+    sheet['!ref'] = 'B2:E6';
+    const book = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(book, sheet, 'Табель');
+    const buffer = XLSX.write(book, {
+      type: 'buffer',
+      bookType: 'xlsx',
+    }) as Uint8Array;
+    const pages = parseGradeExcel(buffer, 2026);
+    expect(pages).toHaveLength(1);
+    expect(pages[0].rows[0].grades.map((grade) => grade.value)).toEqual([
+      '5',
+      '4',
+    ]);
+  });
 });

@@ -111,6 +111,9 @@ export function parseGradeExcel(
     defval: '',
     raw: false,
     blankrows: false,
+    // The academy can omit unused rows/columns (for example !ref=B2:BN518).
+    // Keep absolute column positions because the report fields are in B/C/D.
+    range: XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: bounds.e }),
   }) as Matrix;
   if (rows.length > 10000) throw new Error('В Excel слишком много строк');
 
