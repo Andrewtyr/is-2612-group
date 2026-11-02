@@ -23,6 +23,7 @@ import { parseGradePdf } from './grade-pdf';
 import { parseGradeXps } from './grade-xps';
 import { parseGradeExcel } from './grade-excel';
 import { normalizeGradeSubject, planGradeImport } from './grade-import';
+import { matchGradeStudent } from './grade-student-match';
 import { renderStudentGradesPdf } from './grade-export';
 import { z } from 'zod';
 
@@ -43,13 +44,6 @@ const importSchema = z.object({
     .min(1)
     .max(5000),
 });
-
-function normalizedName(value: string) {
-  return value
-    .toLocaleLowerCase('ru-RU')
-    .replace(/ё/g, 'е')
-    .replace(/[^а-я]/g, '');
-}
 
 @Controller('grades')
 export class GradesController {
@@ -229,9 +223,6 @@ export class GradesController {
         'Не найдены таблицы с предметом и датами. Проверьте файл или его качество.',
       );
     const students = await this.students();
-    const studentByName = new Map(
-      students.map((student) => [normalizedName(student.name), student.id]),
-    );
     return {
       checksum: createHash('sha256').update(data).digest('hex'),
       academicYearStart,
@@ -240,7 +231,7 @@ export class GradesController {
         ...page,
         rows: page.rows.map((row) => ({
           ...row,
-          studentId: studentByName.get(normalizedName(row.name)) ?? null,
+          studentId: matchGradeStudent(row.name, students),
         })),
       })),
     };
