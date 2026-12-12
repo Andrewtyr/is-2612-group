@@ -7,6 +7,10 @@ window.applyTextStyles = (root, slide) => {
       element.style.fontFamily = style ? `"${style.fontFamily}", sans-serif` : '';
       element.style.fontSize = style ? `${style.fontSize / 16}cqw` : '';
       element.style.fontWeight = style ? style.bold ? '700' : '400' : '';
+      element.style.fontStyle = style?.italic ? 'italic' : '';
+      element.style.textDecoration = style?.underline ? 'underline' : '';
+      element.style.textAlign = style?.align || '';
+      element.style.color = style?.color || '';
     }
   }
 };
@@ -50,6 +54,7 @@ window.renderSlideElements = function renderSlideElements(slide, { editable = fa
       object.style.fontFamily = `"${element.fontFamily || 'Manrope'}", sans-serif`;
       object.style.fontWeight = element.bold ? '700' : '400';
       object.style.fontStyle = element.italic ? 'italic' : 'normal';
+      object.style.textDecoration = element.underline ? 'underline' : 'none';
       object.style.textAlign = element.align;
     }
     if (editable) {

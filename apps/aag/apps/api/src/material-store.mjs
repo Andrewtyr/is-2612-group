@@ -39,7 +39,21 @@ export function validateMaterial(input) {
         if (style === undefined) continue;
         if (!style || typeof style !== 'object' || Array.isArray(style)) fail(400, 'Некорректное оформление текста.');
         if (typeof style.bold !== 'boolean') fail(400, 'Некорректное начертание текста.');
-        slide.textStyles[key] = { fontFamily: font(style.fontFamily), fontSize: boundedInt(style.fontSize, 12, 96, 32), bold: style.bold };
+        const formatting = { fontFamily: font(style.fontFamily), fontSize: boundedInt(style.fontSize, 12, 96, 32), bold: style.bold };
+        for (const property of ['italic', 'underline']) {
+          if (style[property] === undefined) continue;
+          if (typeof style[property] !== 'boolean') fail(400, 'Некорректное начертание текста.');
+          formatting[property] = style[property];
+        }
+        if (style.align !== undefined) {
+          if (!['left', 'center', 'right'].includes(style.align)) fail(400, 'Некорректное выравнивание текста.');
+          formatting.align = style.align;
+        }
+        if (style.color !== undefined) {
+          if (typeof style.color !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(style.color)) fail(400, 'Некорректный цвет текста.');
+          formatting.color = style.color;
+        }
+        slide.textStyles[key] = formatting;
       }
     }
     const questionType = ['quiz', 'multi-quiz', 'poll', 'scale', 'text', 'word-cloud'].includes(type);
@@ -113,9 +127,10 @@ export function validateMaterial(input) {
         }
         const text = cleanText(element.text, 1000, true);
         if (element.italic !== undefined && typeof element.italic !== 'boolean') fail(400, 'Некорректный стиль текста.');
+        if (element.underline !== undefined && typeof element.underline !== 'boolean') fail(400, 'Некорректный стиль текста.');
         if (element.bold !== undefined && typeof element.bold !== 'boolean') fail(400, 'Некорректный стиль текста.');
         if (element.align !== undefined && !['left', 'center', 'right'].includes(element.align)) fail(400, 'Некорректное выравнивание текста.');
-        return { type: 'text', ...id, ...position, color, text, fontFamily: font(element.fontFamily ?? 'Manrope'), fontSize: boundedInt(element.fontSize, 12, 72, 28), bold: element.bold ?? false, ...(element.italic !== undefined ? { italic: element.italic } : {}), align: element.align ?? 'left' };
+        return { type: 'text', ...id, ...position, color, text, fontFamily: font(element.fontFamily ?? 'Manrope'), fontSize: boundedInt(element.fontSize, 12, 72, 28), bold: element.bold ?? false, ...(element.italic !== undefined ? { italic: element.italic } : {}), ...(element.underline !== undefined ? { underline: element.underline } : {}), align: element.align ?? 'left' };
       });
     }
     if (['content', 'closing'].includes(type)) {

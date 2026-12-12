@@ -18,4 +18,15 @@ test('text objects retain font choice and legacy objects get default font', () =
   const make = (value) => validateMaterial({ title: 'Тест', slides: [{ type: 'content', title: 'Тест', bullets: [], elements: [value] }] }).slides[0].elements[0];
   assert.equal(make(element).fontFamily, 'Manrope');
   assert.equal(make({ ...element, fontFamily: 'Verdana' }).fontFamily, 'Verdana');
+  assert.equal(make({ ...element, underline: true }).underline, true);
+  assert.throws(() => make({ ...element, underline: 'yes' }));
+});
+
+test('ribbon text formatting survives saving and rejects invalid values', () => {
+  const style = { fontFamily: 'Georgia', fontSize: 44, bold: true, italic: true, underline: true, align: 'center', color: '#f5d477' };
+  const input = { title: 'Тест', slides: [{ type: 'quiz', title: 'Вопрос', options: ['Да', 'Нет'], correctIndex: 0, textStyles: { title: style } }] };
+  assert.deepEqual(validateMaterial(input).slides[0].textStyles.title, style);
+  for (const invalid of [{ italic: 'yes' }, { underline: 1 }, { align: 'middle' }, { color: 'red' }]) {
+    assert.throws(() => validateMaterial({ ...input, slides: [{ ...input.slides[0], textStyles: { title: { ...style, ...invalid } } }] }));
+  }
 });

@@ -1,0 +1,70 @@
+body.editor-mode > header { display: none; }
+#editor-panel > .page-title { display: flex; align-items: center; gap: 20px; min-height: 64px; padding: 8px 20px; }
+#editor-panel .studio-home-link { display: flex; align-items: center; gap: 9px; flex: 0 0 auto; padding-right: 20px; border-right: 1px solid #ffffff47; color: #fff; font-size: 13px; font-weight: 900; line-height: 1.05; }
+#editor-panel .studio-home-mark { display: grid; place-items: center; width: 35px; height: 35px; border: 2px solid #dfc77b; border-radius: 50%; background: #0c6641; color: #f0dda0; font-family: Georgia,serif; font-size: 21px; }
+#editor-panel .editor-heading { flex: 1 1 auto; }
+#editor-panel .editor-heading small { display: none; }
+#editor-panel .editor-heading h1 { margin: 0 0 3px; font-size: clamp(16px,1.5vw,20px); }
+#editor-panel .editor-actions { display: flex; gap: 7px; }
+#editor-panel .editor-actions button { min-height: 36px; }
+#editor-panel .editor-actions .studio-quick { width: 36px; padding: 0; border-color: #ffffff47; background: transparent!important; color: #fff; font-size: 23px; }
+#editor-panel .editor-actions .studio-quick:disabled { opacity: .48; }
+
+#editor-panel .editor-tabs { gap: 3px; padding: 0 18px; white-space: nowrap; overflow-x: auto; }
+#editor-panel .editor-tabs button { min-height: 41px; padding: 0 14px; font-size: 12px; font-weight: 800; }
+#editor-panel .editor-tabs button:hover { color: #075637; background: #f1f5f0; }
+#editor-panel .editor-tabs button[aria-selected="true"] { background: #eef4ed; }
+#editor-panel #editor-file-button { color: #3d5947; }
+#editor-panel .material-settings:not([open]) { display: none; }
+#editor-panel .material-settings[open] { padding: 16px 24px; border-bottom: 1px solid #dfe7df; }
+
+#editor-panel .editor-toolbar { display: flex; flex-wrap: nowrap; align-items: stretch; min-height: 118px; padding: 9px 16px 11px; border-bottom: 1px solid #d4dfd5; overflow-x: auto; scrollbar-width: thin; }
+#editor-panel .editor-toolbar [data-ribbon-group] { display: none; flex: 0 0 auto; max-width: none; min-height: 95px; padding: 3px 18px; border-right: 1px solid #e0e7e0; }
+#editor-panel[data-ribbon="presentation"] .editor-toolbar [data-ribbon-group="home"],
+#editor-panel[data-ribbon="insert"] .editor-toolbar [data-ribbon-group="insert"],
+#editor-panel[data-ribbon="interactive"] .editor-toolbar [data-ribbon-group="interactive"],
+#editor-panel[data-ribbon="design"] .editor-toolbar [data-ribbon-group="design"] { display: flex; }
+#editor-panel .editor-toolbar [data-ribbon-group]:last-child { border-right: 0; }
+#editor-panel .editor-toolbar small { align-self: flex-end; width: 100%; margin-top: auto; margin-bottom: 0; color: #718071; font-size: 9px; font-weight: 800; text-align: center; letter-spacing: .08em; }
+#editor-panel .editor-toolbar button, #editor-panel .editor-toolbar .button { min-height: 32px; border-radius: 6px; }
+#editor-panel .editor-toolbar .ribbon-large { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-width: 62px; min-height: 69px; padding: 6px 8px; font-size: 24px; line-height: 1; text-align: center; }
+#editor-panel .editor-toolbar .ribbon-large span { font-size: 10px; line-height: 1.1; white-space: normal; }
+#editor-panel[data-ribbon="presentation"] .editor-toolbar .toolbar-slide { display: grid; grid-template-columns: 88px 132px 82px; grid-template-rows: 34px 34px 14px; align-content: start; width: 328px; gap: 5px; }
+#editor-panel .toolbar-slide > small { grid-column: 1 / -1; grid-row: 3; }
+#editor-panel .toolbar-slide > .ribbon-large { grid-column: 1; grid-row: 1 / 3; }
+#editor-panel .toolbar-slide > .ribbon-select { grid-column: 2 / 4; grid-row: 1; }
+#editor-panel .toolbar-slide #duplicate-slide { grid-column: 2; grid-row: 2; }
+#editor-panel .toolbar-slide #delete-slide { grid-column: 3; grid-row: 2; }
+#editor-panel .toolbar-slide .ribbon-select select { max-width: 133px; }
+#editor-panel .toolbar-slide .ribbon-large { min-width: 88px; }
+#editor-panel .toolbar-slide #delete-slide { color: #8c4c42; }
+#editor-panel .toolbar-order { width: 207px; }
+#editor-panel .toolbar-font { display: flex; align-items: center; align-content: flex-start; width: 550px; gap: 5px!important; }
+#editor-panel .toolbar-font .ribbon-target { flex: 0 0 100%; justify-content: flex-start; }
+#editor-panel .ribbon-select { display: inline-flex; align-items: center; gap: 5px; font-size: 10px; font-weight: 800; color: #49624e; }
+#editor-panel .ribbon-select select { min-height: 31px; max-width: 165px; padding: 3px 6px; border: 1px solid #d1ded3; border-radius: 6px; background: #fff; color: #263d2e; font-size: 11px; }
+#editor-panel #ribbon-font { width: 145px; min-height: 32px; padding: 3px 7px; border: 1px solid #d1ded3; border-radius: 6px; background: #fff; color: #263d2e; font-size: 11px; }
+#editor-panel #ribbon-size { width: 54px; min-height: 32px; padding: 3px 5px; border: 1px solid #d1ded3; border-radius: 6px; font-size: 11px; }
+#editor-panel .editor-toolbar .ribbon-format { width: 32px; min-width: 32px; min-height: 32px; padding: 2px; color: #243f2e; font-size: 16px; }
+#editor-panel .editor-toolbar .ribbon-format[aria-pressed="true"] { border-color: #ac944b; background: #f5ecd0; color: #074c31; }
+#editor-panel #ribbon-align-right { transform: scaleX(-1); }
+#editor-panel .ribbon-color { display: inline-flex; align-items: center; gap: 5px; font-size: 10px; font-weight: 800; color: #49624e; }
+#editor-panel .ribbon-color input { width: 29px; height: 30px; padding: 2px; border: 1px solid #d1ded3; border-radius: 6px; background: #fff; cursor: pointer; }
+#editor-panel .toolbar-insert { min-width: 520px; }
+#editor-panel .toolbar-insert-question { width: 134px; }
+#editor-panel .toolbar-insert-question .ribbon-large { width: 100%; color: #075637; }
+#editor-panel .toolbar-question { min-width: 680px; }
+#editor-panel .toolbar-design { min-width: 460px; }
+#editor-panel .editor-toolbar button:disabled, #editor-panel .editor-toolbar input:disabled, #editor-panel .editor-toolbar select:disabled { opacity: .45; }
+
+#editor-panel .editor-layout { min-height: calc(100vh - 223px); }
+#editor-panel .editor-center { padding-top: 30px; }
+@media (max-width: 750px) {
+  #editor-panel > .page-title { flex-wrap: wrap; gap: 7px 12px; padding: 9px 12px; }
+  #editor-panel .studio-home-link { padding-right: 10px; font-size: 11px; }
+  #editor-panel .editor-heading { min-width: 130px; }
+  #editor-panel .editor-actions { width: 100%; }
+  #editor-panel .editor-actions .studio-quick { flex: 0 0 36px; }
+  #editor-panel .editor-tabs { padding-inline: 8px; }
+  #editor-panel .editor-toolbar { padding-inline: 4px; }
+}
