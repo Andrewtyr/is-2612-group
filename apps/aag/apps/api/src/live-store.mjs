@@ -263,7 +263,7 @@ export function createLiveStore(path, material, now = () => Date.now(), { maxPar
       } else if (slide.type === 'word-cloud') {
         if (typeof answer !== 'string') fail(400, 'Введите короткий ответ.');
         normalized = normalize(answer);
-        if (!normalized || normalized.length > 50 || normalized.split(' ').length > 3) fail(400, 'Введите от 1 до 3 слов, до 50 символов.');
+        if (!normalized || normalized.length > 80 || normalized.split(' ').length > 8) fail(400, 'Введите слово или короткую фразу: до 8 слов и 80 символов.');
         const tokens = ` ${wordTokens(normalized)} `;
         if ([...bannedWords()].some((entry) => tokens.includes(` ${entry} `))) fail(400, 'Это слово или выражение запрещено для облака.');
         storedAnswer = answer.trim();

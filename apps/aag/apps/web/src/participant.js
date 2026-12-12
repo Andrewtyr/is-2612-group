@@ -97,7 +97,7 @@ function render(data) {
       const form = document.createElement('form'); form.className = 'answer-form'; const input = document.createElement('textarea'); input.maxLength = 1000; input.placeholder = 'Напишите ответ'; input.required = true; const button = document.createElement('button'); button.textContent = 'Отправить'; form.append(input, button); form.addEventListener('submit', (event) => { event.preventDefault(); respond(input.value); }); answer.append(form);
     } else if (data.slide.type === 'word-cloud') {
       const form = document.createElement('form'); form.className = 'answer-form';
-      const input = document.createElement('input'); input.maxLength = 50; input.placeholder = 'Одно–три слова'; input.required = true;
+      const input = document.createElement('input'); input.maxLength = 80; input.placeholder = 'Слово или короткая фраза'; input.required = true;
       const button = document.createElement('button'); button.textContent = 'Отправить'; form.append(input, button);
       form.addEventListener('submit', (event) => { event.preventDefault(); respond(input.value); }); answer.append(form);
     }

@@ -143,11 +143,33 @@ export function validateMaterial(input) {
           return { type: 'shape', ...id, ...position, color, ...(element.shape !== undefined ? { shape } : {}) };
         }
         const text = cleanText(element.text, 1000, true);
+        let runs;
+        if (element.runs !== undefined) {
+          if (!Array.isArray(element.runs) || !element.runs.length || element.runs.length > 200) fail(400, 'Некорректные фрагменты текста.');
+          runs = element.runs.map((run) => {
+            if (!run || typeof run.text !== 'string' || !run.text || run.text.length > 1000) fail(400, 'Некорректный фрагмент текста.');
+            const result = { text: run.text };
+            for (const key of ['bold', 'italic', 'underline']) {
+              if (run[key] !== undefined) {
+                if (typeof run[key] !== 'boolean') fail(400, 'Некорректный стиль фрагмента.');
+                result[key] = run[key];
+              }
+            }
+            if (run.color !== undefined) {
+              if (typeof run.color !== 'string' || !/^#[0-9a-f]{6}$/i.test(run.color)) fail(400, 'Некорректный цвет фрагмента.');
+              result.color = run.color;
+            }
+            if (run.fontSize !== undefined) result.fontSize = boundedInt(run.fontSize, 12, 72, 28);
+            if (run.fontFamily !== undefined) result.fontFamily = font(run.fontFamily);
+            return result;
+          });
+          if (runs.map((run) => run.text).join('') !== text) fail(400, 'Фрагменты не совпадают с текстом.');
+        }
         if (element.italic !== undefined && typeof element.italic !== 'boolean') fail(400, 'Некорректный стиль текста.');
         if (element.underline !== undefined && typeof element.underline !== 'boolean') fail(400, 'Некорректный стиль текста.');
         if (element.bold !== undefined && typeof element.bold !== 'boolean') fail(400, 'Некорректный стиль текста.');
         if (element.align !== undefined && !['left', 'center', 'right'].includes(element.align)) fail(400, 'Некорректное выравнивание текста.');
-        return { type: 'text', ...id, ...position, color, text, fontFamily: font(element.fontFamily ?? 'Manrope'), fontSize: boundedInt(element.fontSize, 12, 72, 28), bold: element.bold ?? false, ...(element.italic !== undefined ? { italic: element.italic } : {}), ...(element.underline !== undefined ? { underline: element.underline } : {}), align: element.align ?? 'left' };
+        return { type: 'text', ...id, ...position, color, text, ...(runs ? { runs } : {}), fontFamily: font(element.fontFamily ?? 'Manrope'), fontSize: boundedInt(element.fontSize, 12, 72, 28), bold: element.bold ?? false, ...(element.italic !== undefined ? { italic: element.italic } : {}), ...(element.underline !== undefined ? { underline: element.underline } : {}), align: element.align ?? 'left' };
       });
     }
     if (['content', 'closing'].includes(type)) {

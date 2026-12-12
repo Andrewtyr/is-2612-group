@@ -215,13 +215,60 @@ function elementField(label, key, kind = 'input') {
   });
   wrapper.append(input); return wrapper;
 }
+function richTextField(element) {
+  const section = document.createElement('div'); section.className = 'rich-text-field';
+  const label = document.createElement('label'); label.textContent = 'Текст';
+  const area = document.createElement('textarea'); area.value = element.text;
+  area.maxLength = 1000;
+  const preview = document.createElement('div'); preview.className = 'rich-text-preview'; preview.style.color = element.color || '#17251c'; preview.setAttribute('aria-label', 'Предпросмотр оформления текста');
+  const refresh = () => {
+    preview.replaceChildren();
+    for (const run of element.runs?.length ? element.runs : [{ text: element.text }]) {
+      const span = document.createElement('span'); span.textContent = run.text;
+      if (run.bold) span.style.fontWeight = '700';
+      if (run.italic) span.style.fontStyle = 'italic';
+      if (run.underline) span.style.textDecoration = 'underline';
+      if (run.color) span.style.color = run.color;
+      if (run.fontSize) span.style.fontSize = `${Math.max(12, Math.min(32, run.fontSize / 2))}px`;
+      if (run.fontFamily) span.style.fontFamily = `"${run.fontFamily}", sans-serif`;
+      preview.append(span);
+    }
+  };
+  area.addEventListener('input', () => { window.aagRichText.replace(element, area.value); changed(); renderCanvas(); refresh(); });
+  label.append(area); section.append(label);
+  const hint = node('small', 'Выделите часть текста в поле и примените оформление. Результат показан ниже.'); section.append(hint);
+  const toolbar = document.createElement('div'); toolbar.className = 'rich-text-toolbar';
+  const apply = (property, value) => {
+    if (area.selectionStart === area.selectionEnd) return message('Сначала выделите нужные слова в поле текста.');
+    window.aagRichText.format(element, area.selectionStart, area.selectionEnd, property, value);
+    changed(); renderCanvas(); refresh(); area.focus(); message('');
+  };
+  for (const [label, property, value] of [['Ж', 'bold', true], ['К', 'italic', true], ['Ч', 'underline', true]]) {
+    const button = document.createElement('button'); button.type = 'button'; button.className = 'button-secondary'; button.textContent = label;
+    button.title = { bold: 'Жирный', italic: 'Курсив', underline: 'Подчёркнутый' }[property];
+    button.setAttribute('aria-label', button.title);
+    button.addEventListener('click', () => apply(property, value)); toolbar.append(button);
+  }
+  const colorLabel = document.createElement('label'); colorLabel.textContent = 'Цвет фрагмента';
+  const color = document.createElement('input'); color.type = 'color'; color.value = element.color || '#ffffff';
+  color.addEventListener('input', () => apply('color', color.value)); colorLabel.append(color); toolbar.append(colorLabel);
+  const font = document.createElement('select'); font.setAttribute('aria-label', 'Шрифт выделенного текста');
+  font.append(new Option('Шрифт фрагмента', ''));
+  window.aagFonts.forEach((name) => font.append(new Option(name, name)));
+  font.addEventListener('change', () => { if (font.value) apply('fontFamily', font.value); font.value = ''; }); toolbar.append(font);
+  const size = document.createElement('input'); size.type = 'number'; size.min = '12'; size.max = '72'; size.placeholder = 'Размер'; size.setAttribute('aria-label', 'Размер выделенного текста');
+  size.addEventListener('change', () => { if (size.value && size.checkValidity()) apply('fontSize', Number(size.value)); size.value = ''; }); toolbar.append(size);
+  const clear = document.createElement('button'); clear.type = 'button'; clear.className = 'button-secondary'; clear.textContent = 'Очистить стиль';
+  clear.addEventListener('click', () => { for (const property of ['bold', 'italic', 'underline', 'color', 'fontSize', 'fontFamily']) apply(property, undefined); }); toolbar.append(clear);
+  section.append(toolbar, preview); refresh(); return section;
+}
 function appendElementFields(box, slide) {
     if (selectedElement >= 0 && slide.elements[selectedElement]) {
       const element = slide.elements[selectedElement];
       box.append(node('h3', 'Выбранный элемент'));
       const geometry = document.createElement('div'); geometry.className = 'media-geometry';
       geometry.append(elementField('Слева, %', 'x'), elementField('Сверху, %', 'y'), elementField('Ширина, %', 'w'), elementField('Высота, %', 'h')); box.append(geometry);
-      if (element.type === 'text') box.append(elementField('Текст', 'text', 'textarea'), elementField('Размер шрифта', 'fontSize'));
+      if (element.type === 'text') box.append(richTextField(element), elementField('Размер шрифта', 'fontSize'));
       if (['text', 'shape'].includes(element.type)) box.append(elementField('Цвет', 'color'));
       if (element.type === 'table') {
         const label = document.createElement('label'); label.textContent = 'Таблица: столбцы разделяйте знаком |, строки — переносом';
@@ -360,6 +407,11 @@ function renderFields() {
   }
   box.append(field('Заголовок', 'title'), field('Метка над заголовком', 'eyebrow'), field('Текст', 'body', 'textarea'));
   textFormatting(box, slide);
+  if (!isQuestion(slide)) {
+    const editParts = document.createElement('button'); editParts.type = 'button'; editParts.className = 'button-secondary'; editParts.textContent = 'Редактировать части текста отдельно';
+    editParts.addEventListener('click', () => { ensureElements(); selectedElement = 0; changed(); render(); });
+    box.append(editParts);
+  }
   if (isQuestion(slide)) {
     const label = document.createElement('label');
     const value = node('span', `${slide.textOffsetY ?? 0}%`);

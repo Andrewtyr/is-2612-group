@@ -27,3 +27,23 @@ test('word cloud appears on the current projector slide while answers are open',
     rmSync(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   }
 });
+
+test('a large audience produces distinct long answers without losing counts', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'aag-cloud-large-'));
+  const material = { title: 'Облако', slides: [{ type: 'word-cloud', title: 'Какие впечатления?', timeSeconds: 30 }] };
+  const live = createLiveStore(join(directory, 'aag.sqlite'), material, () => 1_000, { bannedWordsPath: join(directory, 'words.txt') });
+  try {
+    const event = live.start(1);
+    live.open(event.id, 1);
+    for (let index = 0; index < 118; index++) {
+      const participant = live.join(event.code, `Участник ${index + 1}`);
+      live.respond(event.id, participant.participantToken, `Полезная и интересная дискуссия ${index % 37}`, 0);
+    }
+    const words = live.getProjector(event.id, 1).wordCloud;
+    assert.equal(words.length, 37);
+    assert.equal(words.reduce((sum, word) => sum + word.count, 0), 118);
+  } finally {
+    live.close();
+    rmSync(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  }
+});

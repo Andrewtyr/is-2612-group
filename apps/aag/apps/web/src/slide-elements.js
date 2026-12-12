@@ -75,7 +75,19 @@ window.renderSlideElements = function renderSlideElements(slide, { editable = fa
         const frame = document.createElement('iframe'); frame.src = url.toString(); frame.title = 'Видео слайда'; frame.allow = 'autoplay; fullscreen; encrypted-media; picture-in-picture'; frame.allowFullscreen = true; frame.referrerPolicy = 'strict-origin-when-cross-origin'; frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-presentation'); object.append(frame);
       }
     } else {
-      object.textContent = element.text;
+      if (element.runs?.length) {
+        for (const run of element.runs) {
+          const span = document.createElement('span');
+          span.textContent = run.text;
+          if (run.bold !== undefined) span.style.fontWeight = run.bold ? '700' : '400';
+          if (run.italic !== undefined) span.style.fontStyle = run.italic ? 'italic' : 'normal';
+          if (run.underline !== undefined) span.style.textDecoration = run.underline ? 'underline' : 'none';
+          if (run.color) span.style.color = run.color;
+          if (run.fontSize) span.style.fontSize = `${run.fontSize / 16}cqw`;
+          if (run.fontFamily) span.style.fontFamily = `"${run.fontFamily}", sans-serif`;
+          object.append(span);
+        }
+      } else object.textContent = element.text;
       object.style.color = element.color;
       object.style.fontSize = `${element.fontSize / 16}cqw`;
       object.style.fontFamily = `"${element.fontFamily || 'Manrope'}", sans-serif`;

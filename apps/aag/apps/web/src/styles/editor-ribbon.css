@@ -68,3 +68,14 @@ body.editor-mode > header { display: none; }
   #editor-panel .editor-tabs { padding-inline: 8px; }
   #editor-panel .editor-toolbar { padding-inline: 4px; }
 }
+.rich-text-field{display:grid;gap:8px;min-width:0}
+.rich-text-field>label{display:grid;gap:6px}
+.rich-text-field textarea{min-height:110px}
+.rich-text-field small{color:#60727d;line-height:1.4}
+.rich-text-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:5px}
+.rich-text-toolbar>button{min-width:38px;min-height:34px;padding:5px 8px}
+.rich-text-toolbar>label{display:flex;align-items:center;gap:6px;font-size:12px}
+.rich-text-toolbar input[type=color]{width:34px;height:30px;padding:2px}
+.rich-text-toolbar select{max-width:145px;min-height:34px}
+.rich-text-toolbar input[type=number]{width:68px;min-height:34px}
+.rich-text-preview{min-height:58px;padding:12px;border:1px solid #d5e0e5;border-radius:10px;background:#fff;color:#17251c;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.35}
