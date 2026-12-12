@@ -1,4 +1,54 @@
 window.editorSlideTools = {
+  designs: [
+    ['academy', 'Академия'], ['aurora', 'Сияние'], ['midnight', 'Полночь'], ['paper', 'Бумага'],
+    ['ocean', 'Океан'], ['sunset', 'Закат'], ['forest', 'Лес'], ['minimal', 'Минимализм'],
+  ],
+  designInk(design) { return ['paper', 'minimal'].includes(design) ? '#163247' : '#ffffff'; },
+  templates: [
+    ['title', 'Титульный'], ['section', 'Раздел'], ['two-columns', 'Две колонки'],
+    ['quote', 'Цитата'], ['image-caption', 'Фото и подпись'], ['summary', 'Итоги'],
+  ],
+  createTemplateSlide(template, design = 'academy') {
+    const text = (value, x, y, w, h, fontSize = 32, bold = false, color, align = 'left') => ({
+      id: crypto.randomUUID(), type: 'text', text: value, x, y, w, h, fontFamily: 'Manrope', fontSize, bold, color: color || window.editorSlideTools.designInk(design), align,
+    });
+    const shape = (x, y, w, h, color = '#bf9f62') => ({ id: crypto.randomUUID(), type: 'shape', shape: 'rectangle', x, y, w, h, color });
+    const templates = {
+      title: { type: 'cover', title: 'Название презентации', elements: [text('НАЗВАНИЕ ПРЕЗЕНТАЦИИ', 10, 28, 80, 20, 54, true), text('Подзаголовок и имя автора', 10, 55, 75, 12, 27), shape(10, 74, 25, 5)] },
+      section: { type: 'content', title: 'Новый раздел', bullets: [], elements: [text('01', 10, 15, 16, 20, 64, true), shape(10, 40, 14, 5), text('Новый раздел', 10, 49, 78, 20, 54, true)] },
+      'two-columns': { type: 'content', title: 'Две колонки', bullets: [], elements: [text('Заголовок слайда', 8, 8, 84, 15, 42, true), shape(48, 30, 5, 53), text('Первая мысль\nДобавьте текст', 8, 32, 37, 44, 28), text('Вторая мысль\nДобавьте текст', 55, 32, 37, 44, 28)] },
+      quote: { type: 'content', title: 'Цитата', bullets: [], elements: [text('«', 9, 15, 16, 22, 72, true), text('Главная мысль, которую важно запомнить', 17, 30, 70, 38, 43, true), text('Автор или источник', 17, 76, 65, 10, 22)] },
+      'image-caption': { type: 'content', title: 'Фото и подпись', bullets: [], elements: [text('Заголовок слайда', 8, 7, 84, 15, 42, true), shape(8, 28, 48, 57, '#8a9eaf'), text('Добавьте изображение поверх этого блока', 12, 48, 40, 18, 22, false, '#ffffff', 'center'), text('Подпись к изображению\nКлючевой факт', 62, 38, 30, 38, 26)] },
+      summary: { type: 'closing', title: 'Итоги', bullets: [], elements: [text('Главное за сегодня', 8, 9, 84, 16, 45, true), text('1. Первый вывод\n2. Второй вывод\n3. Что делать дальше', 11, 34, 78, 45, 28), shape(8, 83, 24, 5)] },
+    };
+    if (!templates[template]) throw new Error('Неизвестный макет слайда.');
+    return { ...templates[template], design };
+  },
+  reorderSlide(slides, from, to) {
+    if (!Number.isInteger(from) || !Number.isInteger(to) || from < 0 || to < 0 || from >= slides.length || to >= slides.length) throw new Error('Недопустимый порядок слайдов.');
+    const next = [...slides];
+    next.splice(to, 0, next.splice(from, 1)[0]);
+    return { slides: next, index: to };
+  },
+  alignElements(elements, indexes, mode) {
+    const selected = indexes.map((index) => elements[index]).filter(Boolean);
+    if (selected.length < 2) return elements.map((item) => ({ ...item }));
+    const left = Math.min(...selected.map((item) => item.x));
+    const top = Math.min(...selected.map((item) => item.y));
+    const right = Math.max(...selected.map((item) => item.x + item.w));
+    const bottom = Math.max(...selected.map((item) => item.y + item.h));
+    return elements.map((item, index) => {
+      if (!indexes.includes(index)) return { ...item };
+      const position = { left: { x: left }, center: { x: (left + right - item.w) / 2 }, right: { x: right - item.w }, top: { y: top }, middle: { y: (top + bottom - item.h) / 2 }, bottom: { y: bottom - item.h } }[mode];
+      if (!position) throw new Error('Неизвестный способ выравнивания.');
+      return { ...item, ...position };
+    });
+  },
+  updateSelection(indexes, index, additive) {
+    if (!additive && indexes.length > 1 && indexes.includes(index)) return [...indexes];
+    if (!additive) return [index];
+    return indexes.includes(index) ? indexes.filter((item) => item !== index) : [...indexes, index];
+  },
   resizeElement(start, dx, dy, corner, lockAspect) {
     const west = corner.includes('w'), north = corner.includes('n');
     const maxW = west ? start.x + start.w : 100 - start.x;
@@ -24,6 +74,13 @@ window.editorSlideTools = {
     for (const element of copy.elements ?? []) element.id = crypto.randomUUID();
     return copy;
   },
+  pasteElement(element) {
+    const copy = structuredClone(element);
+    copy.id = crypto.randomUUID();
+    copy.x = Math.min(100 - copy.w, copy.x + 3);
+    copy.y = Math.min(100 - copy.h, copy.y + 3);
+    return copy;
+  },
   moveElement(elements, index, direction) {
     const next = [...elements];
     const target = index + (direction === 'forward' ? 1 : -1);
@@ -34,6 +91,8 @@ window.editorSlideTools = {
     const id = crypto.randomUUID();
     if (type === 'text') return { id, type, x: 20, y: 40, w: 55, h: 18, text: 'Новая надпись', color: '#ffffff', fontSize: 32, bold: false, italic: false, align: 'left' };
     if (type === 'shape') return { id, type, shape: 'rectangle', x: 30, y: 55, w: 30, h: 18, color: '#bf9f62' };
+    if (type === 'table') return { id, type, x: 12, y: 24, w: 76, h: 54, cells: [['Заголовок 1', 'Заголовок 2'], ['Значение 1', 'Значение 2'], ['Значение 3', 'Значение 4']] };
+    if (type === 'chart') return { id, type, x: 15, y: 22, w: 70, h: 58, chartType: 'column', labels: ['Категория А', 'Категория Б', 'Категория В'], values: [4, 7, 5] };
     if (['image', 'video'].includes(type)) return { id, type, x: 20, y: 20, w: 60, h: 60, assetId, fit: 'contain', focalX: 50, focalY: 50, rotation: 0, lockAspect: true, ...(type === 'video' ? { autoplay: false, muted: true, loop: false, startTime: 0 } : {}) };
     throw new Error('Неизвестный тип элемента.');
   },

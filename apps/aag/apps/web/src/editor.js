@@ -3,6 +3,7 @@ let csrf = null;
 let materialId = Number(new URLSearchParams(location.search).get('material')) || null;
 let selected = 0;
 let selectedElement = -1;
+let selectedElements = [];
 let activeTab = 'presentation';
 let ribbonTextKey = 'title';
 let lastPresentationSlide = 0;
@@ -15,6 +16,7 @@ let savingPromise = null;
 let saveBlocked = false;
 let undoStack = [];
 let redoStack = [];
+let elementClipboard = null;
 let lastSnapshot = null;
 const message = (value) => { $('message').textContent = value; };
 async function api(path, method = 'GET', data) {
@@ -40,21 +42,32 @@ function renderList() {
   const labels = { quiz: 'Один ответ', 'multi-quiz': 'Несколько ответов', poll: 'Опрос', scale: 'Шкала', text: 'Свободный ответ', 'word-cloud': 'Облако тегов', imported: 'Импорт', cover: 'Титульный', content: 'Слайд', closing: 'Завершение' };
   const questions = $('question-list'); questions.replaceChildren();
   material.slides.forEach((slide, index) => {
-    const row = document.createElement('div'); row.className = 'slide-list-row';
+    const row = document.createElement('div'); row.className = 'slide-list-row'; row.draggable = true;
+    row.addEventListener('dragstart', (event) => { event.dataTransfer.setData('text/plain', String(index)); event.dataTransfer.effectAllowed = 'move'; });
+    row.addEventListener('dragover', (event) => { event.preventDefault(); row.classList.add('drag-over'); });
+    row.addEventListener('dragleave', () => row.classList.remove('drag-over'));
+    row.addEventListener('drop', (event) => {
+      event.preventDefault(); row.classList.remove('drag-over');
+      const source = Number(event.dataTransfer.getData('text/plain'));
+      if (!Number.isInteger(source) || source === index) return;
+      try { const result = window.editorSlideTools.reorderSlide(material.slides, source, index); material.slides = result.slides; selected = result.index; selectedElement = -1; selectedElements = []; changed(); render(); }
+      catch (issue) { message(issue.message); }
+    });
     row.append(node('span', String(index + 1)));
     const button = document.createElement('button'); button.type = 'button'; button.className = `slide-thumb${index === selected ? ' selected' : ''}`;
     button.setAttribute('aria-label', `Слайд ${index + 1}: ${slide.title || 'Без названия'}`);
     if (index === selected) button.setAttribute('aria-current', 'true');
     const preview = document.createElement('span'); preview.className = `slide-thumb-preview${isQuestion(slide) ? ' is-question' : ''}`;
+    preview.dataset.design = slide.design || 'academy';
     if (slide.template?.importId && slide.template.page) preview.style.backgroundImage = `linear-gradient(#063825a0,#063825b8),url("/aag/api/imports/${slide.template.importId}/pages/${slide.template.page}")`;
     const title = node('strong', slide.title || 'Без названия'); preview.append(title);
     const lines = (slide.options ?? slide.bullets ?? []).slice(0, 3);
     if (lines.length) { const list = document.createElement('span'); list.className = 'slide-thumb-lines'; lines.forEach((value) => list.append(node('i', value))); preview.append(list); }
     else if (slide.body) preview.append(node('em', slide.body));
     button.append(preview, node('small', labels[slide.type] ?? 'Слайд'));
-    button.addEventListener('click', () => { selected = index; if (!isQuestion(slide)) lastPresentationSlide = index; selectedElement = -1; setTab(isQuestion(slide) ? 'interactive' : 'presentation'); });
+    button.addEventListener('click', () => { selected = index; if (!isQuestion(slide)) lastPresentationSlide = index; selectedElement = -1; selectedElements = []; setTab(isQuestion(slide) ? 'interactive' : 'presentation'); });
     row.append(button); box.append(row);
-    if (isQuestion(slide)) { const questionButton = button.cloneNode(true); questionButton.addEventListener('click', () => { selected = index; selectedElement = -1; setTab('interactive'); }); questions.append(questionButton); }
+    if (isQuestion(slide)) { const questionButton = button.cloneNode(true); questionButton.addEventListener('click', () => { selected = index; selectedElement = -1; selectedElements = []; setTab('interactive'); }); questions.append(questionButton); }
   });
   $('slide-counter').textContent = `${material.slides.length} ${material.slides.length === 1 ? 'слайд' : material.slides.length < 5 ? 'слайда' : 'слайдов'}`;
 }
@@ -66,7 +79,7 @@ function setTab(tab) {
   render();
 }
 function editableCanvasText(element, slide, key, index = -1) {
-  element.addEventListener('click', () => { ribbonTextKey = key === 'eyebrow' ? 'title' : key; selectedElement = -1; window.refreshEditorRibbon?.(); });
+  element.addEventListener('click', () => { ribbonTextKey = key === 'eyebrow' ? 'title' : key; selectedElement = -1; selectedElements = []; window.refreshEditorRibbon?.(); });
   if (!isQuestion(slide)) return element;
   const label = index >= 0 ? `Вариант ${index + 1}` : key === 'title' ? 'Вопрос' : key === 'eyebrow' ? 'Метка' : 'Текст слайда';
   element.title = 'Дважды нажмите, чтобы изменить текст';
@@ -92,6 +105,7 @@ function editableCanvasText(element, slide, key, index = -1) {
 }
 function renderCanvas() {
   const slide = current(); const box = $('canvas');
+  box.dataset.design = slide.design || 'academy';
   const chart = ['quiz', 'multi-quiz', 'poll', 'scale', 'text'].includes(slide.type);
   box.classList.toggle('canvas-question-layout', isQuestion(slide) && (chart || !!slide.elements?.length));
   box.classList.toggle('canvas-question-centered', chart && slide.statisticsPlacement === 'center');
@@ -100,8 +114,15 @@ function renderCanvas() {
   box.style.aspectRatio = material.aspectRatio === '4:3' ? '4 / 3' : '16 / 9';
   window.applySlideTextPosition(box, slide);
   if (slide.type === 'imported' || (slide.elements && !isQuestion(slide))) {
-    box.replaceChildren(window.renderSlideElements(slide, { editable: true, aspectRatio: material.aspectRatio, selectedIndex: selectedElement,
-      onSelect: (index) => { selectedElement = index; box.querySelectorAll('.slide-object').forEach((item, itemIndex) => item.classList.toggle('selected', itemIndex === index)); renderFields(); },
+    box.replaceChildren(window.renderSlideElements(slide, { editable: true, aspectRatio: material.aspectRatio, selectedIndex: selectedElement, selectedIndexes: selectedElements,
+      onSelect: (index, event) => {
+        const additive = event.ctrlKey || event.metaKey || event.shiftKey;
+        selectedElements = window.editorSlideTools.updateSelection(selectedElements.length ? selectedElements : selectedElement >= 0 ? [selectedElement] : [], index, additive);
+        selectedElement = selectedElements.at(-1) ?? -1;
+        box.querySelectorAll('.slide-object').forEach((item, itemIndex) => item.classList.toggle('selected', selectedElements.includes(itemIndex)));
+        $('align-objects').disabled = selectedElements.length < 2; renderFields(); window.refreshEditorRibbon?.();
+        return selectedElements;
+      },
       onChange: () => { changed(); renderFields(); },
     }));
     return;
@@ -201,7 +222,32 @@ function appendElementFields(box, slide) {
       const geometry = document.createElement('div'); geometry.className = 'media-geometry';
       geometry.append(elementField('Слева, %', 'x'), elementField('Сверху, %', 'y'), elementField('Ширина, %', 'w'), elementField('Высота, %', 'h')); box.append(geometry);
       if (element.type === 'text') box.append(elementField('Текст', 'text', 'textarea'), elementField('Размер шрифта', 'fontSize'));
-      if (!['image', 'video'].includes(element.type)) box.append(elementField('Цвет', 'color'));
+      if (['text', 'shape'].includes(element.type)) box.append(elementField('Цвет', 'color'));
+      if (element.type === 'table') {
+        const label = document.createElement('label'); label.textContent = 'Таблица: столбцы разделяйте знаком |, строки — переносом';
+        const area = document.createElement('textarea'); area.value = element.cells.map((row) => row.join(' | ')).join('\n');
+        area.addEventListener('change', () => {
+          const cells = area.value.split('\n').map((row) => row.split('|').map((cell) => cell.trim()));
+          if (cells.length < 2 || cells.length > 6 || cells[0].length < 2 || cells[0].length > 6 || cells.some((row) => row.length !== cells[0].length || row.some((cell) => cell.length > 100))) return message('Таблица: от 2 до 6 строк и столбцов, до 100 знаков в ячейке.');
+          element.cells = cells; changed(); renderCanvas(); message('');
+        }); label.append(area); box.append(label);
+      }
+      if (element.type === 'chart') {
+        const typeLabel = document.createElement('label'); typeLabel.textContent = 'Вид диаграммы';
+        const typeSelect = document.createElement('select');
+        for (const [value, name] of [['column', 'Столбцы'], ['bar', 'Полосы'], ['pie', 'Круговая']]) typeSelect.append(new Option(name, value));
+        typeSelect.value = element.chartType;
+        typeSelect.addEventListener('change', () => { element.chartType = typeSelect.value; changed(); renderCanvas(); });
+        typeLabel.append(typeSelect); box.append(typeLabel);
+        const label = document.createElement('label'); label.textContent = 'Данные: название | число, каждая строка отдельно';
+        const area = document.createElement('textarea'); area.value = element.labels.map((name, index) => `${name} | ${element.values[index]}`).join('\n');
+        area.addEventListener('change', () => {
+          const rows = area.value.split('\n').map((row) => row.split('|').map((part) => part.trim()));
+          const values = rows.map((row) => Number(row[1]));
+          if (rows.length < 2 || rows.length > 6 || rows.some((row, index) => row.length !== 2 || !row[0] || row[0].length > 60 || !row[1] || !Number.isFinite(values[index]) || values[index] < 0 || values[index] > 10000)) return message('Диаграмма: от 2 до 6 строк, числа от 0 до 10000.');
+          element.labels = rows.map((row) => row[0]); element.values = values; changed(); renderCanvas(); message('');
+        }); label.append(area); box.append(label);
+      }
       if (['image', 'video'].includes(element.type)) {
         const check = (label, key, fallback) => { const field = document.createElement('label'); field.className = 'media-checkbox'; const input = document.createElement('input'); input.type = 'checkbox'; input.checked = element[key] ?? fallback; input.addEventListener('change', () => { element[key] = input.checked; changed(); renderCanvas(); }); field.append(input, document.createTextNode(label)); return field; };
         box.append(check('Сохранять пропорции', 'lockAspect', true), elementField('Поворот, °', 'rotation'));
@@ -354,6 +400,7 @@ function renderFields() {
   box.append(field('Заметки ведущего', 'note', 'textarea'));
 }
 function render() {
+  if (selectedElement < 0) selectedElements = [];
   renderList(); renderCanvas(); renderFields(); const question = isQuestion(current());
   $('editor-panel').dataset.ribbon = activeTab;
   $('inspector-title').textContent = question ? 'Интерактивный элемент' : 'Свойства слайда';
@@ -363,9 +410,10 @@ function render() {
   $('slide-layout').disabled = !['cover', 'content', 'closing'].includes(current().type); if (!$('slide-layout').disabled) $('slide-layout').value = current().type;
   $('move-up').disabled = selected === 0; $('move-down').disabled = selected === material.slides.length - 1;
   $('delete-slide').disabled = material.slides.length === 1; $('duplicate-slide').disabled = material.slides.length >= 150;
-  for (const id of ['add-text', 'add-shape']) $(id).disabled = isQuestion(current());
+  for (const id of ['add-text', 'add-shape', 'add-table', 'add-chart']) $(id).disabled = isQuestion(current());
   for (const id of ['add-image', 'add-video', 'add-video-link']) $(id).disabled = false;
   $('layer-back').disabled = $('layer-front').disabled = selectedElement < 0 || !current().elements;
+  $('align-objects').disabled = selectedElements.length < 2;
   $('undo-button').disabled = !undoStack.length; $('redo-button').disabled = !redoStack.length;
   $('question-up').disabled = !question || selected === 0; $('question-down').disabled = !question || selected === material.slides.length - 1;
   $('question-overview').replaceChildren(question ? node('h2', current().title) : node('p', 'В этом материале пока нет вопросов.'));
@@ -422,6 +470,20 @@ function applyHistory(source, destination) {
 }
 $('undo-button').addEventListener('click', () => applyHistory(undoStack, redoStack));
 $('redo-button').addEventListener('click', () => applyHistory(redoStack, undoStack));
+document.addEventListener('keydown', (event) => {
+  const target = event.target;
+  if (target.closest?.('input,textarea,select,[contenteditable="true"]') || !document.body.classList.contains('editor-mode')) return;
+  const shortcut = event.ctrlKey || event.metaKey;
+  const key = event.key.toLowerCase();
+  if (shortcut && key === 'z') { event.preventDefault(); applyHistory(undoStack, redoStack); }
+  else if (shortcut && key === 'y') { event.preventDefault(); applyHistory(redoStack, undoStack); }
+  else if (shortcut && key === 'c' && current().elements?.[selectedElement]) { event.preventDefault(); elementClipboard = structuredClone(current().elements[selectedElement]); message('Элемент скопирован.'); }
+  else if (shortcut && key === 'v' && elementClipboard) {
+    event.preventDefault(); const elements = ensureElements();
+    if (elements.length >= 40) return message('На слайде может быть не более 40 элементов.');
+    elements.push(window.editorSlideTools.pasteElement(elementClipboard)); selectedElement = elements.length - 1; selectedElements = [selectedElement]; changed(); render();
+  }
+});
 for (const id of ['material-title', 'material-audience', 'material-description']) $(id).addEventListener('input', (event) => { material[{ 'material-title': 'title', 'material-audience': 'audience', 'material-description': 'description' }[id]] = event.target.value; changed(); });
 $('aspect-ratio').addEventListener('change', (event) => { material.aspectRatio = event.target.value; changed(); render(); });
 $('slide-layout').addEventListener('change', (event) => { try { material.slides[selected] = window.editorSlideTools.setSlideLayout(current(), event.target.value); changed(); render(); } catch (issue) { message(issue.message); } });
@@ -429,9 +491,16 @@ $('presentation-tab').addEventListener('click', () => setTab('presentation'));
 $('interactive-tab').addEventListener('click', () => setTab('interactive'));
 $('insert-tab').addEventListener('click', () => setTab('insert'));
 $('design-tab').addEventListener('click', () => setTab('design'));
-document.querySelectorAll('[data-add="content"]').forEach((button) => button.addEventListener('click', () => { if (material.slides.length >= 150) return; material.slides.splice(selected + 1, 0, { type: 'content', title: 'Новый слайд', bullets: [] }); selected++; selectedElement = -1; activeTab = 'presentation'; changed(); render(); }));
+document.querySelectorAll('[data-add="content"]').forEach((button) => button.addEventListener('click', () => { if (material.slides.length >= 150) return; material.slides.splice(selected + 1, 0, { type: 'content', title: 'Новый слайд', bullets: [], design: current().design || 'academy' }); selected++; selectedElement = -1; activeTab = 'presentation'; changed(); render(); }));
+for (const [id, label] of window.editorSlideTools.templates) $('template-choice').append(new Option(label, id));
+$('add-template-slide').addEventListener('click', () => {
+  if (material.slides.length >= 150) return message('Достигнут предел: 150 слайдов.');
+  const slide = window.editorSlideTools.createTemplateSlide($('template-choice').value, current().design || 'academy');
+  material.slides.splice(selected + 1, 0, slide);
+  selected++; selectedElement = -1; activeTab = 'presentation'; changed(); render();
+});
 function makeQuestion(type) {
-  const common = { type, title: 'Новый вопрос', timeSeconds: 30, showStatistics: ['poll', 'multi-quiz'].includes(type), showPoints: ['quiz', 'multi-quiz', 'text'].includes(type) };
+  const common = { type, title: 'Новый вопрос', design: current().design || 'academy', timeSeconds: 30, showStatistics: ['poll', 'multi-quiz'].includes(type), showPoints: ['quiz', 'multi-quiz', 'text'].includes(type) };
   return type === 'quiz' ? { ...common, options: ['Вариант 1', 'Вариант 2'], correctIndex: 0, points: 100, speedBonusPercent: 0 } : type === 'multi-quiz' ? { ...common, options: ['Вариант 1', 'Вариант 2', 'Вариант 3'], correctIndices: [0, 2], points: 100, speedBonusPercent: 0 } : type === 'poll' ? { ...common, options: ['Да', 'Нет'] } : type === 'scale' ? { ...common, maxValue: 5 } : type === 'word-cloud' ? { ...common, title: 'Какие слова приходят вам на ум?', timeSeconds: 45 } : { ...common, points: 0 };
 }
 $('add-question').addEventListener('click', () => { if (material.slides.length >= 150) return message('В материале может быть не более 150 слайдов.'); const result = window.editorSlideTools.insertQuestion(material.slides, selected, lastPresentationSlide, makeQuestion($('question-type').value)); material.slides = result.slides; selected = result.index; selectedElement = -1; activeTab = 'interactive'; changed(); render(); });
@@ -440,16 +509,23 @@ function ensureElements() {
   if (slide.elements) return slide.elements;
   if (isQuestion(slide)) return (slide.elements = []);
   if (slide.type === 'imported') return (slide.elements = []);
-  slide.elements = [{ id: crypto.randomUUID(), type: 'text', x: 8, y: 18, w: 84, h: 20, text: slide.title, color: '#ffffff', fontSize: 52, bold: true, align: 'left' }];
-  if (slide.body) slide.elements.push({ id: crypto.randomUUID(), type: 'text', x: 8, y: 48, w: 84, h: 30, text: slide.body, color: '#ffffff', fontSize: 28, bold: false, align: 'left' });
-  if (slide.bullets?.length) slide.elements.push({ id: crypto.randomUUID(), type: 'text', x: 8, y: 52, w: 84, h: 35, text: slide.bullets.map((value) => `• ${value}`).join('\n'), color: '#ffffff', fontSize: 28, bold: false, align: 'left' });
+  const color = window.editorSlideTools.designInk(slide.design || 'academy');
+  slide.elements = [{ id: crypto.randomUUID(), type: 'text', x: 8, y: 18, w: 84, h: 20, text: slide.title, color, fontSize: 52, bold: true, align: 'left' }];
+  if (slide.body) slide.elements.push({ id: crypto.randomUUID(), type: 'text', x: 8, y: 48, w: 84, h: 30, text: slide.body, color, fontSize: 28, bold: false, align: 'left' });
+  if (slide.bullets?.length) slide.elements.push({ id: crypto.randomUUID(), type: 'text', x: 8, y: 52, w: 84, h: 35, text: slide.bullets.map((value) => `• ${value}`).join('\n'), color, fontSize: 28, bold: false, align: 'left' });
   const styles = [slide.textStyles?.title, ...(slide.body ? [slide.textStyles?.body] : []), ...(slide.bullets?.length ? [slide.textStyles?.options] : [])];
   slide.elements.forEach((element, index) => { if (styles[index]) Object.assign(element, styles[index], { fontSize: Math.min(72, styles[index].fontSize) }); });
   return slide.elements;
 }
-$('add-text').addEventListener('click', () => { const elements = ensureElements(); const element = window.editorSlideTools.createElement('text'); if (current().type === 'imported') element.color = '#17251c'; elements.push(element); selectedElement = elements.length - 1; changed(); render(); });
-$('add-shape').addEventListener('click', () => { const elements = ensureElements(); elements.push(window.editorSlideTools.createElement('shape')); selectedElement = elements.length - 1; changed(); render(); });
-$('question-add-text').addEventListener('click', () => { const elements = ensureElements(); if (elements.length >= 40) return message('На слайде может быть не более 40 элементов.'); elements.push(window.editorSlideTools.createElement('text')); selectedElement = elements.length - 1; changed(); render(); });
+$('add-text').addEventListener('click', () => { if ((current().elements?.length || 0) >= 40) return message('На слайде может быть не более 40 элементов.'); const elements = ensureElements(); if (elements.length >= 40) return message('На слайде может быть не более 40 элементов.'); const element = window.editorSlideTools.createElement('text'); element.color = current().type === 'imported' ? '#17251c' : window.editorSlideTools.designInk(current().design || 'academy'); elements.push(element); selectedElement = elements.length - 1; changed(); render(); });
+$('add-shape').addEventListener('click', () => { if ((current().elements?.length || 0) >= 40) return message('На слайде может быть не более 40 элементов.'); const elements = ensureElements(); if (elements.length >= 40) return message('На слайде может быть не более 40 элементов.'); elements.push(window.editorSlideTools.createElement('shape')); selectedElement = elements.length - 1; changed(); render(); });
+for (const type of ['table', 'chart']) $(`add-${type}`).addEventListener('click', () => {
+  if ((current().elements?.length || 0) >= 40) return message('На слайде может быть не более 40 элементов.');
+  const elements = ensureElements();
+  if (elements.length >= 40) return message('На слайде может быть не более 40 элементов.');
+  elements.push(window.editorSlideTools.createElement(type)); selectedElement = elements.length - 1; changed(); render();
+});
+$('question-add-text').addEventListener('click', () => { const elements = ensureElements(); if (elements.length >= 40) return message('На слайде может быть не более 40 элементов.'); const element = window.editorSlideTools.createElement('text'); element.color = window.editorSlideTools.designInk(current().design || 'academy'); elements.push(element); selectedElement = elements.length - 1; changed(); render(); });
 $('question-add-shape').addEventListener('click', () => { const elements = ensureElements(); if (elements.length >= 40) return message('На слайде может быть не более 40 элементов.'); elements.push(window.editorSlideTools.createElement('shape')); selectedElement = elements.length - 1; changed(); render(); });
 async function uploadMedia(file, replacement = null) {
   const contentType = file.type || ({ png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', mp4: 'video/mp4', webm: 'video/webm' }[file.name.split('.').pop().toLowerCase()]);
@@ -514,6 +590,13 @@ $('import-file').addEventListener('change', async (event) => {
 $('move-up').addEventListener('click', () => { if (selected > 0) { [material.slides[selected - 1], material.slides[selected]] = [material.slides[selected], material.slides[selected - 1]]; selected--; changed(); render(); } });
 $('move-down').addEventListener('click', () => { if (selected < material.slides.length - 1) { [material.slides[selected + 1], material.slides[selected]] = [material.slides[selected], material.slides[selected + 1]]; selected++; changed(); render(); } });
 for (const [id, direction] of [['layer-back', 'backward'], ['layer-front', 'forward']]) $(id).addEventListener('click', () => { const elements = current().elements; if (!elements || selectedElement < 0) return; const target = selectedElement + (direction === 'forward' ? 1 : -1); if (target < 0 || target >= elements.length) return; current().elements = window.editorSlideTools.moveElement(elements, selectedElement, direction); selectedElement = target; changed(); render(); });
+$('align-objects').addEventListener('change', (event) => {
+  if (selectedElements.length >= 2 && event.target.value) {
+    current().elements = window.editorSlideTools.alignElements(current().elements, selectedElements, event.target.value);
+    changed(); renderCanvas();
+  }
+  event.target.value = '';
+});
 $('question-up').addEventListener('click', () => { if (selected > 0) { [material.slides[selected - 1], material.slides[selected]] = [material.slides[selected], material.slides[selected - 1]]; selected--; changed(); render(); } });
 $('question-down').addEventListener('click', () => { if (selected < material.slides.length - 1) { [material.slides[selected + 1], material.slides[selected]] = [material.slides[selected], material.slides[selected + 1]]; selected++; changed(); render(); } });
 $('delete-slide').addEventListener('click', () => { if (material.slides.length > 1) { material.slides.splice(selected, 1); selected = Math.min(selected, material.slides.length - 1); selectedElement = -1; changed(); render(); } });

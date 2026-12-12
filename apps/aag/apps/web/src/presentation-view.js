@@ -1,4 +1,5 @@
 window.applySlideAppearance = (root, slide, aspectRatio = '16:9') => {
+  root.dataset.design = slide.design || 'academy';
   root.style.aspectRatio = aspectRatio === '4:3' ? '4 / 3' : '16 / 9';
   root.style.backgroundColor = slide.background ?? '';
   root.style.backgroundImage = slide.template ? `linear-gradient(#002a20b8,#002a20c9),url("/aag/api/imports/${slide.template.importId}/pages/${slide.template.page}")` : slide.background ? 'none' : '';

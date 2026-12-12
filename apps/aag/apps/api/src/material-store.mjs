@@ -31,6 +31,14 @@ export function validateMaterial(input) {
     const type = item.type;
     if (!['cover', 'content', 'closing', 'quiz', 'multi-quiz', 'poll', 'scale', 'text', 'word-cloud', 'imported'].includes(type)) fail(400, 'Неизвестный тип слайда.');
     const slide = { type, eyebrow: cleanText(item.eyebrow, 100), title: cleanText(item.title, 200, true), body: cleanText(item.body, 1500), note: cleanText(item.note, 1500) };
+    if (item.design !== undefined) {
+      if (!['academy', 'aurora', 'midnight', 'paper', 'ocean', 'sunset', 'forest', 'minimal'].includes(item.design)) fail(400, 'Неизвестная тема оформления.');
+      slide.design = item.design;
+    }
+    if (item.transition !== undefined) {
+      if (!['none', 'fade', 'slide', 'zoom'].includes(item.transition)) fail(400, 'Неизвестный переход слайда.');
+      slide.transition = item.transition;
+    }
     if (item.textStyles !== undefined) {
       if (!item.textStyles || typeof item.textStyles !== 'object' || Array.isArray(item.textStyles)) fail(400, 'Некорректное оформление текста.');
       slide.textStyles = {};
@@ -94,7 +102,7 @@ export function validateMaterial(input) {
     if (item.elements !== undefined) {
       if (!Array.isArray(item.elements) || item.elements.length > 40) fail(400, 'На слайде может быть не более 40 элементов.');
       slide.elements = item.elements.map((element) => {
-        if (!element || !['text', 'shape', 'image', 'video'].includes(element.type)) fail(400, 'Недопустимый элемент слайда.');
+        if (!element || !['text', 'shape', 'image', 'video', 'table', 'chart'].includes(element.type)) fail(400, 'Недопустимый элемент слайда.');
         let id = {};
         if (element.id !== undefined) {
           if (typeof element.id !== 'string' || !/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(element.id)) fail(400, 'Некорректный идентификатор элемента.');
@@ -107,6 +115,15 @@ export function validateMaterial(input) {
           position[key] = value;
         }
         if (position.w < 5 || position.h < 5 || position.x + position.w > 100 || position.y + position.h > 100) fail(400, 'Проверьте размер и положение элемента.');
+        if (element.type === 'table') {
+          const cells = element.cells;
+          if (!Array.isArray(cells) || cells.length < 2 || cells.length > 6 || !Array.isArray(cells[0]) || cells[0].length < 2 || cells[0].length > 6 || cells.some((row) => !Array.isArray(row) || row.length !== cells[0].length)) fail(400, 'Таблица: от 2 до 6 строк и столбцов.');
+          return { type: 'table', ...id, ...position, cells: cells.map((row) => row.map((cell) => cleanText(cell, 100))) };
+        }
+        if (element.type === 'chart') {
+          if (!['column', 'bar', 'pie'].includes(element.chartType) || !Array.isArray(element.labels) || !Array.isArray(element.values) || element.labels.length < 2 || element.labels.length > 6 || element.labels.length !== element.values.length || element.values.some((value) => typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > 10000)) fail(400, 'Проверьте данные диаграммы.');
+          return { type: 'chart', ...id, ...position, chartType: element.chartType, labels: element.labels.map((label) => cleanText(label, 60, true)), values: [...element.values] };
+        }
         if (['image', 'video'].includes(element.type)) {
           const media = { type: element.type, ...id, ...position, rotation: boundedInt(element.rotation, -180, 180, 0), fit: element.fit ?? 'contain', focalX: boundedInt(element.focalX, 0, 100, 50), focalY: boundedInt(element.focalY, 0, 100, 50), lockAspect: element.lockAspect ?? true };
           if (!['contain', 'cover'].includes(media.fit) || typeof media.lockAspect !== 'boolean') fail(400, 'Некорректные параметры медиа.');

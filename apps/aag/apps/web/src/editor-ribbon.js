@@ -48,7 +48,26 @@ window.refreshEditorRibbon = () => {
   $('ribbon-background').value = slide.background || '#006f37';
   $('ribbon-aspect').value = material.aspectRatio || '16:9';
   $('ribbon-reset-text').disabled = !slide.textStyles;
+  $('ribbon-reset-background').disabled = !slide.background;
+  $('ribbon-transition').value = slide.transition || 'none';
+  document.querySelectorAll('.design-swatch').forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.design === (slide.design || 'academy'))));
 };
+
+for (const [id, label] of window.editorSlideTools.designs) {
+  const button = document.createElement('button'); button.type = 'button'; button.className = 'design-swatch'; button.dataset.design = id;
+  button.title = `Тема «${label}»`; button.setAttribute('aria-label', button.title);
+  const sample = document.createElement('span'); const caption = document.createElement('small'); caption.textContent = label;
+  button.append(sample, caption);
+  button.addEventListener('click', () => {
+    const slides = $('design-all-slides').checked ? material.slides : [current()];
+    for (const slide of slides) {
+      slide.design = id; delete slide.background;
+      for (const element of slide.elements ?? []) if (element.type === 'text' && ['#ffffff', '#17251c', '#163247'].includes(element.color?.toLowerCase())) element.color = window.editorSlideTools.designInk(id);
+    }
+    changed(); render();
+  });
+  $('design-gallery').append(button);
+}
 
 $('editor-file-button').setAttribute('aria-expanded', 'false');
 $('editor-file-button').addEventListener('click', () => { const settings = document.querySelector('.material-settings'); settings.open = !settings.open; $('editor-file-button').setAttribute('aria-expanded', String(settings.open)); });
@@ -66,6 +85,12 @@ for (const [id, property] of [['ribbon-bold', 'bold'], ['ribbon-italic', 'italic
 for (const [id, align] of [['ribbon-align-left', 'left'], ['ribbon-align-center', 'center'], ['ribbon-align-right', 'right']]) $(id).addEventListener('click', () => updateRibbonStyle('align', align));
 $('ribbon-text-color').addEventListener('input', (event) => updateRibbonStyle('color', event.target.value));
 $('ribbon-background').addEventListener('input', (event) => { current().background = event.target.value; changed(); renderCanvas(); renderFields(); });
+$('ribbon-reset-background').addEventListener('click', () => { delete current().background; changed(); render(); });
+$('ribbon-transition').addEventListener('change', (event) => { current().transition = event.target.value; changed(); });
+$('toggle-grid').addEventListener('click', () => {
+  const active = $('canvas').classList.toggle('editor-grid');
+  $('toggle-grid').setAttribute('aria-pressed', String(active));
+});
 $('ribbon-aspect').addEventListener('change', (event) => { $('aspect-ratio').value = event.target.value; $('aspect-ratio').dispatchEvent(new Event('change', { bubbles: true })); });
 $('ribbon-reset-text').addEventListener('click', () => { delete current().textStyles; changed(); renderCanvas(); renderFields(); });
 window.refreshEditorRibbon();

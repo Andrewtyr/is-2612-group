@@ -6,7 +6,8 @@ import { runInNewContext } from 'node:vm';
 async function tools() {
   const source = await readFile(new URL('../src/editor-slide-tools.js', import.meta.url), 'utf8');
   const window = {};
-  runInNewContext(source, { window, crypto: { randomUUID: () => '12345678-1234-4123-8123-123456789abc' }, structuredClone });
+  let nextId = 0;
+  runInNewContext(source, { window, crypto: { randomUUID: () => `12345678-1234-4123-8123-${String(++nextId).padStart(12, '0')}` }, structuredClone });
   return window.editorSlideTools;
 }
 
@@ -64,4 +65,60 @@ test('media resizing preserves proportions and stays inside the slide', async ()
   const northwest = resizeElement(start, -100, -100, 'nw', true);
   assert.ok(northwest.x >= 0 && northwest.y >= 0);
   assert.equal(northwest.x + northwest.w, 60);
+});
+
+test('ready-made slide templates create editable content without shared objects', async () => {
+  const { createTemplateSlide } = await tools();
+  const first = createTemplateSlide('two-columns', 'aurora');
+  const second = createTemplateSlide('two-columns', 'aurora');
+  assert.equal(first.type, 'content');
+  assert.equal(first.design, 'aurora');
+  assert.equal(first.elements.length, 4);
+  assert.notEqual(first.elements[0].id, second.elements[0].id);
+  assert.ok(first.elements.every((item) => item.x + item.w <= 100 && item.y + item.h <= 100));
+});
+
+test('every template respects the saved element size limits', async () => {
+  const { createTemplateSlide, templates } = await tools();
+  for (const [id] of templates) {
+    const slide = createTemplateSlide(id);
+    for (const element of slide.elements) {
+      assert.ok(element.w >= 5 && element.h >= 5, `${id}: ${element.type} is too small`);
+    }
+  }
+});
+
+test('moving a slide to a new position preserves its content', async () => {
+  const { reorderSlide } = await tools();
+  const slides = [{ title: 'A' }, { title: 'B' }, { title: 'C' }];
+  const result = reorderSlide(slides, 0, 2);
+  assert.equal(result.slides.map((slide) => slide.title).join(','), 'B,C,A');
+  assert.equal(result.index, 2);
+  assert.equal(slides[0].title, 'A');
+});
+
+test('aligning selected objects preserves their sizes', async () => {
+  const { alignElements } = await tools();
+  const items = [{ x: 8, y: 10, w: 20, h: 20 }, { x: 45, y: 35, w: 25, h: 15 }];
+  const result = alignElements(items, [0, 1], 'left');
+  assert.equal(result[1].x, 8);
+  assert.equal(result[1].w, 25);
+  assert.equal(items[1].x, 45);
+});
+
+test('modifier-click adds or removes an object from a selection', async () => {
+  const { updateSelection } = await tools();
+  assert.deepEqual(Array.from(updateSelection([], 1, false)), [1]);
+  assert.deepEqual(Array.from(updateSelection([1], 2, true)), [1, 2]);
+  assert.deepEqual(Array.from(updateSelection([1, 2], 1, true)), [2]);
+  assert.deepEqual(Array.from(updateSelection([1, 2], 1, false)), [1, 2]);
+});
+
+test('pasted objects receive a new identity and remain on the slide', async () => {
+  const { pasteElement } = await tools();
+  const original = { id: 'old', type: 'text', x: 90, y: 80, w: 10, h: 20, text: 'Текст' };
+  const copy = pasteElement(original);
+  assert.notEqual(copy.id, original.id);
+  assert.equal(copy.text, 'Текст');
+  assert.ok(copy.x + copy.w <= 100 && copy.y + copy.h <= 100);
 });

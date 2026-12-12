@@ -14,8 +14,9 @@ window.applyTextStyles = (root, slide) => {
     }
   }
 };
-window.renderSlideElements = function renderSlideElements(slide, { editable = false, playback = false, selectedIndex = -1, onSelect = () => {}, onChange = () => {}, backgroundSrc, aspectRatio = '16:9' } = {}) {
+window.renderSlideElements = function renderSlideElements(slide, { editable = false, playback = false, selectedIndex = -1, selectedIndexes = [], onSelect = () => {}, onChange = () => {}, backgroundSrc, aspectRatio = '16:9' } = {}) {
   const surface = document.createElement('div'); surface.className = 'element-slide';
+  surface.dataset.design = slide.design || 'academy';
   surface.style.aspectRatio = aspectRatio === '4:3' ? '4 / 3' : '16 / 9';
   if (slide.background) surface.style.background = slide.background;
   if (slide.type === 'imported') {
@@ -28,11 +29,37 @@ window.renderSlideElements = function renderSlideElements(slide, { editable = fa
   }
   (slide.elements ?? []).forEach((element, index) => {
     const object = document.createElement('div');
-    object.className = `slide-object slide-object-${element.type}${editable && index === selectedIndex ? ' selected' : ''}`;
+    object.className = `slide-object slide-object-${element.type}${editable && (index === selectedIndex || selectedIndexes.includes(index)) ? ' selected' : ''}`;
     const position = () => { for (const key of ['x', 'y']) object.style[key === 'x' ? 'left' : 'top'] = `${element[key]}%`; for (const key of ['w', 'h']) object.style[key === 'w' ? 'width' : 'height'] = `${element[key]}%`; };
     position();
     if (element.rotation) object.style.transform = `rotate(${element.rotation}deg)`;
     if (element.type === 'shape') { object.style.backgroundColor = element.color; if (element.shape === 'ellipse') object.style.borderRadius = '50%'; }
+    else if (element.type === 'table') {
+      const table = document.createElement('table'); table.className = 'slide-data-table';
+      for (const [rowIndex, row] of element.cells.entries()) {
+        const tr = document.createElement('tr');
+        for (const value of row) { const cell = document.createElement(rowIndex === 0 ? 'th' : 'td'); cell.textContent = value; tr.append(cell); }
+        table.append(tr);
+      }
+      object.append(table);
+    } else if (element.type === 'chart') {
+      const chart = document.createElement('div'); chart.className = `slide-data-chart chart-${element.chartType}`;
+      const max = Math.max(1, ...element.values);
+      if (element.chartType === 'pie') {
+        const total = element.values.reduce((sum, value) => sum + value, 0) || 1;
+        const colors = ['#7b60d4', '#28a8ad', '#f0a94f', '#e6789c', '#75ad71', '#7192d5'];
+        let progress = 0;
+        const segments = element.values.map((value, index) => { const start = progress; progress += value / total * 100; return `${colors[index]} ${start}% ${progress}%`; });
+        const pie = document.createElement('div'); pie.className = 'slide-chart-pie'; pie.style.background = `conic-gradient(${segments.join(',')})`; chart.append(pie);
+      }
+      const legend = document.createElement('div'); legend.className = 'slide-chart-legend';
+      element.labels.forEach((label, index) => {
+        const item = document.createElement('div'); item.className = 'slide-chart-item';
+        if (element.chartType !== 'pie') { const bar = document.createElement('span'); bar.className = 'slide-chart-bar'; bar.style.setProperty('--bar-fill', `${element.values[index] / max * 100}%`); item.append(bar); }
+        const caption = document.createElement('span'); caption.textContent = `${label} · ${element.values[index]}`; item.append(caption); legend.append(item);
+      });
+      chart.append(legend); object.append(chart);
+    }
     else if (element.type === 'image') {
       const image = document.createElement('img'); image.alt = 'Изображение слайда'; image.dataset.assetId = element.assetId; image.src = `/aag/api/assets/${element.assetId}`; image.style.objectFit = element.fit || 'contain'; image.style.objectPosition = `${element.focalX ?? 50}% ${element.focalY ?? 50}%`; object.append(image);
     } else if (element.type === 'video') {
@@ -59,14 +86,17 @@ window.renderSlideElements = function renderSlideElements(slide, { editable = fa
     }
     if (editable) {
       object.tabIndex = 0;
-      object.setAttribute('aria-label', `Элемент ${index + 1}: ${element.type === 'text' ? element.text : element.type === 'image' ? 'изображение' : element.type === 'video' ? 'видео' : 'фигура'}`);
-      object.addEventListener('click', () => onSelect(index));
+      object.setAttribute('aria-label', `Элемент ${index + 1}: ${element.type === 'text' ? element.text : element.type === 'image' ? 'изображение' : element.type === 'video' ? 'видео' : element.type === 'table' ? 'таблица' : element.type === 'chart' ? 'диаграмма' : 'фигура'}`);
+      object.addEventListener('click', (event) => { if (event.detail === 0) onSelect(index, event); });
       for (const corner of ['nw', 'ne', 'sw', 'se']) { const handle = document.createElement('span'); handle.className = `resize-handle resize-${corner}`; handle.dataset.corner = corner; handle.setAttribute('aria-label', 'Изменить размер'); object.append(handle); }
       object.addEventListener('pointerdown', (event) => {
-        event.preventDefault(); object.focus({ preventScroll: true }); onSelect(index);
+        event.preventDefault(); object.focus({ preventScroll: true });
+        const activeIndexes = onSelect(index, event) || [index];
         const corner = event.target.dataset?.corner;
         const startX = event.clientX, startY = event.clientY;
         const start = { x: element.x, y: element.y, w: element.w, h: element.h };
+        const groupStart = !corner && activeIndexes.length > 1 && activeIndexes.includes(index)
+          ? activeIndexes.map((itemIndex) => ({ index: itemIndex, x: slide.elements[itemIndex].x, y: slide.elements[itemIndex].y, w: slide.elements[itemIndex].w, h: slide.elements[itemIndex].h })) : [];
         let moved = false;
         object.setPointerCapture(event.pointerId);
         const move = (next) => {
@@ -76,9 +106,24 @@ window.renderSlideElements = function renderSlideElements(slide, { editable = fa
           const dy = (next.clientY - startY) * 100 / rect.height;
           if (corner) {
             Object.assign(element, window.editorSlideTools.resizeElement(start, dx, dy, corner, ['image', 'video'].includes(element.type) && element.lockAspect !== false && !next.shiftKey));
+          } else if (groupStart.length) {
+            const minX = Math.min(...groupStart.map((item) => item.x));
+            const minY = Math.min(...groupStart.map((item) => item.y));
+            const maxRight = Math.max(...groupStart.map((item) => item.x + item.w));
+            const maxBottom = Math.max(...groupStart.map((item) => item.y + item.h));
+            const step = surface.closest('#canvas')?.classList.contains('editor-grid') ? 5 : 1;
+            const moveX = Math.max(-minX, Math.min(100 - maxRight, Math.round(dx / step) * step));
+            const moveY = Math.max(-minY, Math.min(100 - maxBottom, Math.round(dy / step) * step));
+            const objects = surface.querySelectorAll(':scope > .slide-object');
+            for (const item of groupStart) {
+              slide.elements[item.index].x = item.x + moveX; slide.elements[item.index].y = item.y + moveY;
+              objects[item.index].style.left = `${slide.elements[item.index].x}%`;
+              objects[item.index].style.top = `${slide.elements[item.index].y}%`;
+            }
           } else {
-            element.x = Math.max(0, Math.min(100 - element.w, Math.round(start.x + dx)));
-            element.y = Math.max(0, Math.min(100 - element.h, Math.round(start.y + dy)));
+            const step = surface.closest('#canvas')?.classList.contains('editor-grid') ? 5 : 1;
+            element.x = Math.max(0, Math.min(100 - element.w, Math.round((start.x + dx) / step) * step));
+            element.y = Math.max(0, Math.min(100 - element.h, Math.round((start.y + dy) / step) * step));
           }
           position();
         };

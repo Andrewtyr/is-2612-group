@@ -3,6 +3,7 @@ const eventId = Number(new URLSearchParams(location.search).get('event'));
 const requestedMode = new URLSearchParams(location.search).get('mode') === 'fullscreen' ? 'fullscreen' : 'window';
 let fullscreenMessage = '';
 let slideRenderKey = '';
+let lastShownSlideIndex = null;
 let qrPreference = null;
 const make = (tag, value, className) => { const element = document.createElement(tag); element.textContent = value; if (className) element.className = className; return element; };
 const fullscreenButton = $('fullscreen-button');
@@ -101,6 +102,14 @@ async function refresh() {
     box.classList.toggle('projector-with-cloud', !!data.wordCloud.length);
     box.classList.toggle('projector-element-slide', elementSlide);
     window.applySlideAppearance(box, data.slide, '16:9');
+    if (lastShownSlideIndex !== data.event.slideIndex) {
+      box.classList.remove('slide-transition-fade', 'slide-transition-slide', 'slide-transition-zoom');
+      if (lastShownSlideIndex !== null && ['fade', 'slide', 'zoom'].includes(data.slide.transition)) {
+        void box.offsetWidth;
+        box.classList.add(`slide-transition-${data.slide.transition}`);
+      }
+      lastShownSlideIndex = data.event.slideIndex;
+    }
     window.applySlideTextPosition(box, data.slide);
     if (nextKey !== slideRenderKey) {
     slideRenderKey = nextKey;

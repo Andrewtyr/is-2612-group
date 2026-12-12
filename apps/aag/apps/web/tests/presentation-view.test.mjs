@@ -18,9 +18,10 @@ test('editor loads shared slide view helpers before its own script', () => {
 });
 
 test('legacy slide keeps its background and presentation ratio', () => {
-  const root = { style: {} };
+  const root = { style: {}, dataset: {} };
   load('presentation-view.js').applySlideAppearance(root, { background: '#abcdef' }, '4:3');
   assert.equal(root.style.backgroundColor, '#abcdef');
+  assert.equal(root.dataset.design, 'academy');
   assert.equal(root.style.backgroundImage, 'none');
   assert.equal(root.style.aspectRatio, '4 / 3');
   load('presentation-view.js').applySlideAppearance(root, { type: 'quiz' }, '16:9');
@@ -40,7 +41,7 @@ test('question text offset uses slide height and resets for the next slide', () 
 
 test('interactive template is shown behind the question and removed on the next slide', () => {
   const view = load('presentation-view.js');
-  const root = { style: {} };
+  const root = { style: {}, dataset: {} };
   const template = { importId: '123e4567-e89b-42d3-a456-426614174000', page: 2 };
   view.applySlideAppearance(root, { type: 'poll', template }, '16:9');
   assert.match(root.style.backgroundImage, /123e4567-e89b-42d3-a456-426614174000\/pages\/2/);
