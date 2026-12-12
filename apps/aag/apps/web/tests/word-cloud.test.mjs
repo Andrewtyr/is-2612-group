@@ -46,7 +46,7 @@ test('long responses and invalid entries are safe to lay out', async () => {
   ]);
   assert.equal(result.length, 2);
   assert.equal(result[0].text, 'полезная дискуссия об организации школьного питания');
-  assert.ok(result.every(({ fontSize }) => fontSize >= 16));
+  assert.ok(result.every(({ fontSize }) => fontSize >= 15));
 });
 
 test('frequent tags remain larger even as the number of unique tags grows', async () => {
@@ -56,6 +56,16 @@ test('frequent tags remain larger even as the number of unique tags grows', asyn
   const words = Array.from({ length: 20 }, (_, i) => ({ text: `метка${i}`, count: i === 0 ? 20 : 1 }));
   const result = context.window.layoutWordCloud(words);
   assert.equal(result[0].text, 'метка0');
-  assert.ok(result[0].fontSize > result[1].fontSize);
-  assert.ok(result.every(({ fontSize }) => fontSize >= 16));
+  assert.ok(result[0].fontSize >= result[1].fontSize * 2.5, 'repeated words should dominate the cloud');
+  assert.ok(result.every(({ fontSize }) => fontSize >= 15));
+});
+
+test('less common words shrink as a popular word receives more answers', async () => {
+  const source = await readFile(new URL('../src/word-cloud.js', import.meta.url), 'utf8');
+  const context = { window: {} };
+  runInNewContext(source, context);
+  const few = context.window.layoutWordCloud([{ text: 'польза', count: 2 }, { text: 'скука', count: 1 }]);
+  const many = context.window.layoutWordCloud([{ text: 'польза', count: 30 }, { text: 'скука', count: 1 }]);
+  assert.ok(many[0].fontSize > few[0].fontSize);
+  assert.ok(many[1].fontSize < few[1].fontSize);
 });

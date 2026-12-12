@@ -40,8 +40,31 @@ test('a large audience produces distinct long answers without losing counts', ()
       live.respond(event.id, participant.participantToken, `Полезная и интересная дискуссия ${index % 37}`, 0);
     }
     const words = live.getProjector(event.id, 1).wordCloud;
-    assert.equal(words.length, 37);
-    assert.equal(words.reduce((sum, word) => sum + word.count, 0), 118);
+    assert.deepEqual(words.map((word) => ({ text: word.text, count: word.count })), [
+      { text: 'дискуссия', count: 118 },
+      { text: 'интересная', count: 118 },
+      { text: 'полезная', count: 118 },
+    ]);
+  } finally {
+    live.close();
+    rmSync(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  }
+});
+
+test('the same word in different phrases grows as one tag', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'aag-cloud-repeat-'));
+  const material = { title: 'Облако', slides: [{ type: 'word-cloud', title: 'Какие впечатления?', timeSeconds: 30 }] };
+  const live = createLiveStore(join(directory, 'aag.sqlite'), material, () => 1_000, { bannedWordsPath: join(directory, 'words.txt') });
+  try {
+    const event = live.start(1);
+    live.open(event.id, 1);
+    for (const [index, response] of ['Полезно', 'Полезно и интересно', 'Интересно', 'Полезно полезно'].entries()) {
+      const participant = live.join(event.code, `Гость ${index}`);
+      live.respond(event.id, participant.participantToken, response, 0);
+    }
+    assert.deepEqual(live.getProjector(event.id, 1).wordCloud.map(({ text, count }) => ({ text, count })), [
+      { text: 'полезно', count: 3 }, { text: 'интересно', count: 2 },
+    ]);
   } finally {
     live.close();
     rmSync(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });

@@ -69,7 +69,16 @@ export function createLiveStore(path, material, now = () => Date.now(), { maxPar
   };
   const statisticsPlacement = (id, index, slide) => db.prepare('SELECT placement FROM live_statistics_placement WHERE event_id=? AND slide_index=?').get(id, index)?.placement ?? slide.statisticsPlacement;
   const publicEvent = (row) => ({ id: row.id, code: row.code, slideIndex: row.slide_index, status: row.status, pausedAt: row.paused_at, materialTitle: materialFor(row).title, title: row.title || materialFor(row).title, format: row.format, category: row.category || '', ratingEnabled: !!row.rating_enabled, leaderboardPublished: !!row.leaderboard_published, joinsOpen: !!row.joins_open });
-  const cloud = (id, index) => db.prepare('SELECT normalized AS text, count(*) AS count FROM live_responses WHERE event_id=? AND slide_index=? AND hidden=0 GROUP BY normalized ORDER BY count DESC, normalized').all(id, index);
+  const cloudStopWords = new Set(['и', 'в', 'во', 'на', 'о', 'об', 'с', 'со', 'а', 'но', 'по', 'для', 'что', 'это', 'как', 'от', 'из', 'за', 'к', 'ко', 'у', 'не']);
+  const cloud = (id, index) => {
+    const counts = new Map();
+    const responses = db.prepare('SELECT normalized FROM live_responses WHERE event_id=? AND slide_index=? AND hidden=0').all(id, index);
+    for (const { normalized } of responses) {
+      const tokens = (normalized?.match(/[\p{L}\p{N}]+/gu) ?? []).filter((word) => word.length > 1 && /\p{L}/u.test(word) && !cloudStopWords.has(word));
+      for (const word of new Set(tokens)) counts.set(word, (counts.get(word) ?? 0) + 1);
+    }
+    return [...counts].map(([text, count]) => ({ text, count })).sort((a, b) => b.count - a.count || a.text.localeCompare(b.text, 'ru'));
+  };
   const statisticsFor = (id, index, slide) => {
     const values = db.prepare('SELECT answer FROM live_responses WHERE event_id=? AND slide_index=?').all(id, index);
     const counts = ['quiz', 'multi-quiz', 'poll'].includes(slide.type) ? Array(slide.options.length).fill(0) : slide.type === 'scale' ? Array(slide.maxValue).fill(0) : [];

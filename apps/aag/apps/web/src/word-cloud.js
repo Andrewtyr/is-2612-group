@@ -6,15 +6,17 @@ window.layoutWordCloud = function layoutWordCloud(values) {
   const distinct = words.length;
   if (!distinct) return [];
   const biggestCount = Math.max(1, words[0].count);
-  // One or two words are highly visible; with 40 words everything gets smaller.
-  // Frequency remains relative to the most frequent word, not to the audience size.
+  const smallestCount = words[distinct - 1].count;
   const baseSize = 82 / Math.pow(distinct, 0.32);
+  const dominance = 1 - 1 / Math.sqrt(biggestCount);
+  const smallSize = Math.max(15, baseSize * (0.72 - 0.16 * dominance));
+  const largeSize = Math.min(90, baseSize + 50 * dominance);
   return words.map((item) => {
-      const popularity = Math.sqrt(Math.max(0, item.count) / biggestCount);
+      const popularity = biggestCount === smallestCount ? 1 : Math.sqrt((item.count - smallestCount) / (biggestCount - smallestCount));
       return {
         text: item.text.trim(),
         count: item.count,
-        fontSize: Math.max(16, Math.min(82, Math.round(baseSize * (0.62 + 0.38 * popularity)))),
+        fontSize: Math.round(biggestCount === smallestCount ? baseSize : smallSize + (largeSize - smallSize) * popularity),
       };
     });
 };
@@ -37,7 +39,7 @@ window.renderWordCloud = function renderWordCloud(values) {
   if (values.length > 40) {
     const more = document.createElement('small');
     more.className = 'cloud-more';
-    more.textContent = `Показаны 40 самых частых ответов из ${values.length}`;
+    more.textContent = `Показаны 40 самых частых слов из ${values.length}`;
     cloud.append(more);
   }
   return cloud;
