@@ -131,10 +131,22 @@ window.renderSlideElements = function renderSlideElements(slide, { editable = fa
         content.setAttribute('aria-label', 'Текст слайда: нажмите для редактирования');
         content.addEventListener('pointerdown', (event) => { if (!event.altKey) content.contentEditable = 'true'; });
         content.addEventListener('click', () => { content.contentEditable = 'true'; content.focus(); });
+        const insertPlainText = (value) => {
+          const selection = window.getSelection();
+          if (!selection?.rangeCount) return;
+          const range = selection.getRangeAt(0);
+          range.deleteContents();
+          const text = document.createTextNode(value);
+          range.insertNode(text);
+          range.setStartAfter(text); range.collapse(true);
+          selection.removeAllRanges(); selection.addRange(range);
+        };
         content.addEventListener('keydown', (event) => {
           if (event.key === 'Escape') { event.preventDefault(); content.textContent = element.text; content.blur(); }
           else if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) { event.preventDefault(); content.blur(); }
+          else if (event.key === 'Enter') { event.preventDefault(); insertPlainText('\n'); }
         });
+        content.addEventListener('paste', (event) => { event.preventDefault(); insertPlainText(event.clipboardData.getData('text/plain')); });
         content.addEventListener('blur', () => {
           if (content.contentEditable !== 'true') return;
           content.contentEditable = 'false';

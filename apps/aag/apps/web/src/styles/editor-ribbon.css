@@ -164,3 +164,9 @@ body.editor-mode > header { display: none; }
 #editor-panel .editor-toolbar .toolbar-slide{width:302px;grid-template-columns:81px 119px 78px}
 #editor-panel .toolbar-order{width:210px;box-sizing:border-box;padding-inline:11px}
 #editor-panel .toolbar-order button{font-size:10px}
+#editor-panel[data-ribbon="presentation"] .editor-toolbar .toolbar-order{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:4px;width:250px;min-height:0;box-sizing:border-box;padding:3px 12px}
+#editor-panel .toolbar-order .ribbon-order-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;width:100%}
+#editor-panel .editor-toolbar .toolbar-order .ribbon-order-actions button{width:100%;min-height:25px;padding:3px 5px;white-space:nowrap}
+#editor-panel .toolbar-order .ribbon-order-align{display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px;width:100%;min-width:0}
+#editor-panel .toolbar-order .ribbon-order-align select{width:100%;max-width:none;min-height:25px}
+#editor-panel .editor-toolbar .toolbar-order>small{order:0;margin:0;line-height:11px}

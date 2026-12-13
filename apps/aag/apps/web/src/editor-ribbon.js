@@ -109,13 +109,35 @@ $('ribbon-case').addEventListener('change', (event) => {
   else if (ribbonTextKey === 'title' || ribbonTextKey === 'body') current()[ribbonTextKey] = window.editorTextTools.changeCase(current()[ribbonTextKey], mode);
   changed(); renderCanvas(); renderFields();
 });
-for (const [id, kind] of [['ribbon-bullets', 'bullet'], ['ribbon-numbering', 'number']]) $(id).addEventListener('click', () => {
-  const element = ribbonTextElement(); if (!element) return;
-  const formatted = window.editorTextTools.formatList(element.text, kind);
-  if (formatted.length > 1000) return message('Текст элемента не должен превышать 1000 символов.');
-  element.text = formatted; delete element.runs;
-  changed(); renderCanvas(); renderFields();
-});
+let pendingListSelection = null;
+function canvasListSelection() {
+  const content = document.activeElement;
+  if (!content?.classList?.contains('slide-object-text-content') || !ribbonTextElement()) return null;
+  const selection = window.getSelection();
+  if (!selection?.rangeCount) return null;
+  const range = selection.getRangeAt(0);
+  if (!content.contains(range.startContainer) || !content.contains(range.endContainer)) return null;
+  const before = range.cloneRange();
+  before.selectNodeContents(content); before.setEnd(range.startContainer, range.startOffset);
+  const through = range.cloneRange();
+  through.selectNodeContents(content); through.setEnd(range.endContainer, range.endOffset);
+  return { content, element: ribbonTextElement(), start: before.toString().length, end: through.toString().length };
+}
+for (const [id, kind] of [['ribbon-bullets', 'bullet'], ['ribbon-numbering', 'number']]) {
+  $(id).addEventListener('pointerdown', (event) => { pendingListSelection = canvasListSelection(); if (pendingListSelection) event.preventDefault(); });
+  $(id).addEventListener('click', () => {
+    const element = ribbonTextElement(); if (!element) return;
+    const selection = pendingListSelection?.element === element ? pendingListSelection : canvasListSelection();
+    pendingListSelection = null;
+    selection?.content.blur();
+    const formatted = window.editorTextTools.formatList(element.text, kind, selection?.start, selection?.end);
+    if (formatted.length > 1000) return message('Текст элемента не должен превышать 1000 символов.');
+    if (formatted === element.text) return;
+    if (element.runs?.length && window.aagRichText) window.aagRichText.replace(element, formatted);
+    else element.text = formatted;
+    changed(); renderCanvas(); renderFields();
+  });
+}
 $('ribbon-text-color').addEventListener('input', (event) => updateRibbonStyle('color', event.target.value));
 $('ribbon-background').addEventListener('input', (event) => { current().background = event.target.value; changed(); renderCanvas(); renderFields(); });
 $('ribbon-reset-background').addEventListener('click', () => { delete current().background; changed(); render(); });
