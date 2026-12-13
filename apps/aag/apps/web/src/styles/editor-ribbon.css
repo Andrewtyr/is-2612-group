@@ -157,6 +157,7 @@ body.editor-mode > header { display: none; }
 #editor-panel .toolbar-paragraph .ribbon-line-spacing{font-size:10px}
 #editor-panel .toolbar-paragraph #ribbon-line-height{width:60px}
 #editor-panel .toolbar-shapes{display:flex;flex-direction:column;width:225px;padding-inline:10px}
+#editor-panel .toolbar-shapes>small{display:none}
 #editor-panel .ribbon-shape-gallery{display:grid;grid-template-columns:repeat(5,1fr);gap:3px;width:100%;margin:auto 0}
 #editor-panel .editor-toolbar .ribbon-shape-choice{min-height:25px;height:25px;padding:0;border:1px solid #d3ded5;border-radius:4px;background:#fff;color:#184d35;font-size:18px;line-height:1}
 #editor-panel .editor-toolbar .ribbon-shape-choice:hover{border-color:#168359;background:#e8f4ec}
