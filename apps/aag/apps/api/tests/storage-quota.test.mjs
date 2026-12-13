@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
+import { DatabaseSync } from 'node:sqlite';
 import { createStore } from '../src/store.mjs';
 import { createMaterialStore } from '../src/material-store.mjs';
 import { createImportStore } from '../src/import-store.mjs';
@@ -14,6 +15,18 @@ const mib = 1024 * 1024;
 const sample = { title: 'Образец', slides: [{ type: 'content', title: 'Начало', bullets: [] }] };
 const png = (bytes) => Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), Buffer.alloc(bytes - 8)]);
 const request = (buffer) => Object.assign(Readable.from([buffer]), { headers: { 'content-type': 'image/png', 'content-length': String(buffer.length) } });
+
+test('existing user databases gain a quota field without changing accounts', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'aag-quota-migrate-'));
+  const path = join(directory, 'aag.sqlite');
+  const legacy = new DatabaseSync(path);
+  legacy.exec('CREATE TABLE users (id INTEGER PRIMARY KEY, login TEXT NOT NULL UNIQUE, display_name TEXT NOT NULL, role TEXT NOT NULL, password_hash BLOB NOT NULL, salt BLOB NOT NULL, created_at TEXT NOT NULL, deleted_at TEXT)');
+  legacy.prepare('INSERT INTO users(login,display_name,role,password_hash,salt,created_at) VALUES(?,?,?,?,?,?)').run('legacy', 'Старый ведущий', 'host', Buffer.alloc(64), Buffer.alloc(32), new Date().toISOString());
+  legacy.close();
+  const store = createStore(path);
+  try { assert.equal(store.getUser(1).storageLimitBytes, null); assert.equal(store.getUser(1).displayName, 'Старый ведущий'); }
+  finally { store.close(); rmSync(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); }
+});
 
 test('user storage quotas count presentations and uploaded files, and reject excess', async () => {
   const directory = mkdtempSync(join(tmpdir(), 'aag-quota-'));
