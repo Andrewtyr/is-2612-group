@@ -119,3 +119,11 @@ body.editor-mode > header { display: none; }
 #editor-panel .editor-toolbar .toolbar-font,#editor-panel .editor-toolbar .toolbar-paragraph,#editor-panel .editor-toolbar .toolbar-question{flex-wrap:nowrap}
 #editor-panel .editor-toolbar .toolbar-font>small,#editor-panel .editor-toolbar .toolbar-paragraph>small,#editor-panel .editor-toolbar .toolbar-question>small{flex:0 0 auto;align-self:stretch}
 #editor-panel .editor-toolbar .toolbar-order>small{order:10}
+#editor-panel .editor-toolbar .toolbar-font{width:490px;box-sizing:content-box}
+#editor-panel .toolbar-font .ribbon-target select{width:155px;max-width:155px}
+#editor-panel .toolbar-font #ribbon-font{width:120px}
+#editor-panel .toolbar-font #ribbon-size{width:60px}
+#editor-panel .toolbar-font .ribbon-text-top{flex-wrap:nowrap;white-space:nowrap}
+#editor-panel .editor-toolbar .toolbar-order{width:260px;box-sizing:content-box}
+#editor-panel .toolbar-order .ribbon-select select{max-width:150px}
+#editor-panel .toolbar-slide .layout-picker{display:block;margin:0;padding:0;border:0;background:transparent}

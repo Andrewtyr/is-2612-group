@@ -84,6 +84,12 @@ function editableCanvasText(element, slide, key, index = -1) {
   const label = index >= 0 ? `Вариант ${index + 1}` : key === 'title' ? 'Вопрос' : key === 'eyebrow' ? 'Метка' : 'Текст слайда';
   element.title = 'Дважды нажмите, чтобы изменить текст';
   element.setAttribute('aria-label', `${label}: дважды нажмите для редактирования`);
+  if (key === 'body' && !slide.body) {
+    element.classList.add('canvas-body-placeholder');
+    element.title = 'Нажмите, чтобы добавить текст';
+    element.setAttribute('aria-label', 'Добавить текст на слайд');
+    element.addEventListener('click', () => { element.contentEditable = 'true'; element.focus(); });
+  }
   element.addEventListener('dblclick', () => { element.contentEditable = 'true'; element.focus(); });
   element.addEventListener('keydown', (event) => {
     if (element.contentEditable !== 'true') return;
@@ -133,7 +139,7 @@ function renderCanvas() {
   box.style.backgroundImage = slide.template ? `linear-gradient(#002a20b8,#002a20c9),url("/aag/api/imports/${slide.template.importId}/pages/${slide.template.page}")` : '';
   box.style.backgroundSize = slide.template ? 'cover' : '';
   box.style.backgroundPosition = slide.template ? 'center' : '';
-  if (slide.body) box.append(editableCanvasText(node('p', slide.body), slide, 'body'));
+  if (slide.body || isQuestion(slide)) box.append(editableCanvasText(node('p', slide.body || ''), slide, 'body'));
   const values = slide.options ?? slide.bullets;
   if (values?.length) { const list = document.createElement(slide.options ? 'ol' : 'ul'); values.forEach((value, index) => list.append(slide.options ? editableCanvasText(node('li', value), slide, 'options', index) : node('li', value))); box.append(list); }
   if (slide.type === 'scale') box.append(node('p', `Оценка от 1 до ${slide.maxValue}`));
@@ -472,7 +478,13 @@ function render() {
   window.refreshEditorRibbon?.();
 }
 function startEditing() { $('login-panel').hidden = true; $('editor-panel').hidden = false; document.body.classList.add('editor-mode'); $('material-title').value = material.title; $('material-audience').value = material.audience || ''; $('material-description').value = material.description || ''; $('aspect-ratio').value = material.aspectRatio || '16:9'; $('page-heading').textContent = material.title; $('save-status').textContent = materialId ? `Сохранено · версия ${material.version}` : 'Новый материал'; lastSnapshot = JSON.stringify(material); render(); }
-async function load() { if (materialId) material = (await api(`/aag/api/materials/${materialId}`)).material; templateImports = (await api('/aag/api/imports')).imports; startEditing(); }
+async function load() {
+  if (materialId) material = (await api(`/aag/api/materials/${materialId}`)).material;
+  const repaired = material.slides.filter((slide) => window.editorSlideTools.repairLegacyTemplateSlide(slide)).length;
+  templateImports = (await api('/aag/api/imports')).imports;
+  startEditing();
+  if (repaired) { changed(); message(`Исправлено макетов с наложением: ${repaired}. Изменения сохраняются.`); }
+}
 async function save() {
   clearTimeout(saveTimer);
   if (saveBlocked) throw new Error('Правки не сохранены. Обновите страницу, чтобы загрузить новую версию материала.');

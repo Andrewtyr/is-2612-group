@@ -66,3 +66,6 @@
 .interactive-media-actions{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
 .interactive-media-actions button,.interactive-media-actions .button{font-size:12px;padding:9px 11px;min-height:38px}
 #canvas [contenteditable="true"]{outline:2px solid #f2ca70;outline-offset:3px;border-radius:3px;cursor:text}
+#canvas .canvas-body-placeholder{display:flex;align-items:center;min-height:8cqw;padding:1.2cqw;border:1px dashed #ffffff70;border-radius:.7cqw;cursor:text;color:#e8f4eb}
+#canvas .canvas-body-placeholder:empty::before{content:'Нажмите здесь, чтобы добавить текст';opacity:.78;font-size:clamp(13px,1.8cqw,26px)}
+#canvas .canvas-body-placeholder[contenteditable="true"]:empty::before{opacity:.45}

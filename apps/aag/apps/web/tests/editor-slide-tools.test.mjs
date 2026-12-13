@@ -73,7 +73,7 @@ test('ready-made slide templates create editable content without shared objects'
   const second = createTemplateSlide('two-columns', 'aurora');
   assert.equal(first.type, 'content');
   assert.equal(first.design, 'aurora');
-  assert.equal(first.elements.length, 4);
+  assert.equal(first.elements.length, 3);
   assert.notEqual(first.elements[0].id, second.elements[0].id);
   assert.ok(first.elements.every((item) => item.x + item.w <= 100 && item.y + item.h <= 100));
 });
@@ -99,6 +99,34 @@ test('layout gallery includes the nine standard editable layouts', async () => {
     assert.ok(slide.elements.every((item) => item.x >= 0 && item.y >= 0 && item.x + item.w <= 100 && item.y + item.h <= 100), id);
   }
   assert.equal(createTemplateSlide('blank').elements.length, 0);
+});
+
+test('ready-made layouts keep their editable blocks separate', async () => {
+  const { createTemplateSlide, templates } = await tools();
+  for (const [id] of templates) {
+    const elements = createTemplateSlide(id).elements;
+    for (let first = 0; first < elements.length; first++) for (let second = first + 1; second < elements.length; second++) {
+      const a = elements[first], b = elements[second];
+      const width = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
+      const height = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+      assert.ok(width <= 0 || height <= 0, `${id}: blocks ${first + 1} and ${second + 1} overlap`);
+    }
+  }
+});
+
+test('old overlapping layouts are repaired without changing written text', async () => {
+  const { repairLegacyTemplateSlide } = await tools();
+  const slide = { type: 'content', elements: [
+    { type: 'text', x: 8, y: 8, w: 84, h: 15, text: 'Мой заголовок' },
+    { type: 'shape', x: 48, y: 30, w: 5, h: 53 },
+    { type: 'text', x: 8, y: 32, w: 37, h: 44, text: 'Моя первая мысль' },
+    { type: 'text', x: 55, y: 32, w: 37, h: 44, text: 'Моя вторая мысль' },
+  ] };
+  assert.equal(repairLegacyTemplateSlide(slide), true);
+  assert.deepEqual(slide.elements.map((item) => item.text), ['Мой заголовок', 'Моя первая мысль', 'Моя вторая мысль']);
+  assert.equal(repairLegacyTemplateSlide(slide), false);
+  const custom = { type: 'content', elements: [{ type: 'shape', x: 48, y: 30, w: 5, h: 53 }] };
+  assert.equal(repairLegacyTemplateSlide(custom), false);
 });
 
 test('moving a slide to a new position preserves its content', async () => {
