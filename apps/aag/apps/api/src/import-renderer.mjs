@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { readdir, rename } from 'node:fs/promises';
+import { readdir, rename, rm } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 
 const fail = (message) => { const issue = new Error(message); issue.status = 400; throw issue; };
@@ -35,7 +35,9 @@ export async function renderDocument({ sourcePath, extension, outputDir }) {
       return count;
     }
     await run(process.env.SOFFICE_PATH || 'soffice', ['-env:UserInstallation=file:///tmp/aag-office-' + basename(outputDir), '--headless', '--convert-to', 'pdf', '--outdir', outputDir, sourcePath]);
-    return await renderPdf(join(outputDir, basename(sourcePath, '.pptx') + '.pdf'), outputDir);
+    const convertedPdf = join(outputDir, basename(sourcePath, '.pptx') + '.pdf');
+    try { return await renderPdf(convertedPdf, outputDir); }
+    finally { await rm(convertedPdf, { force: true }); }
   } catch (error) {
     if (error.status) throw error;
     fail('Не удалось обработать презентацию. Проверьте файл или доступность конвертера на сервере.');

@@ -1,6 +1,8 @@
 const $ = (id) => document.getElementById(id);
 let csrf = null;
 let allMaterials = [];
+const mib = 1024 * 1024;
+const sizeText = (bytes) => bytes >= 1024 * mib ? `${(bytes / 1024 / mib).toLocaleString('ru-RU', { maximumFractionDigits: 1 })} ГБ` : `${(bytes / mib).toLocaleString('ru-RU', { maximumFractionDigits: 1 })} МБ`;
 const message = (value) => { $('message').textContent = value; };
 async function api(path, method = 'GET', data) {
   const response = await fetch(path, { method, credentials: 'same-origin', headers: { ...(data ? { 'content-type': 'application/json' } : {}), ...(csrf && method !== 'GET' ? { 'x-csrf-token': csrf } : {}) }, ...(data ? { body: JSON.stringify(data) } : {}) });
@@ -13,6 +15,12 @@ async function load() {
   allMaterials = materials;
   renderMaterials();
   $('login-panel').hidden = true; $('library-panel').hidden = false;
+  api('/aag/api/storage').then(({ storage }) => {
+    if (!storage) return;
+    $('storage-value').textContent = storage.limitBytes === null ? `${sizeText(storage.usedBytes)} занято` : `${sizeText(storage.usedBytes)} из ${sizeText(storage.limitBytes)}`;
+    $('storage-progress').value = storage.limitBytes ? Math.min(100, storage.usedBytes / storage.limitBytes * 100) : 0;
+    $('storage-detail').textContent = `${sizeText(storage.materialBytes)} — презентации · ${sizeText(storage.assetBytes + storage.importBytes)} — файлы${storage.limitBytes === null ? ' · лимит не установлен' : ''}`;
+  }).catch((issue) => message(issue.message));
 }
 function renderMaterials() {
   const box = $('materials'); box.replaceChildren();
@@ -21,7 +29,8 @@ function renderMaterials() {
   if (!materials.length) { const empty = document.createElement('p'); empty.textContent = $('show-archive').checked ? 'В архиве ничего не найдено.' : 'Материалы не найдены.'; box.append(empty); }
   for (const material of materials) {
     const card = document.createElement('article'); card.className = 'panel material-card';
-    const kind = document.createElement('small'); kind.textContent = material.deletedAt ? 'В АРХИВЕ' : material.isTemplate ? 'ГОТОВЫЙ ОБРАЗЕЦ' : 'ВАШ МАТЕРИАЛ';
+    const kind = document.createElement('small'); kind.textContent = material.deletedAt ? 'В АРХИВЕ' : material.isTemplate ? 'ГОТОВЫЙ ОБРАЗЕЦ' : 'ПРЕЗЕНТАЦИЯ';
+    const preview = document.createElement('div'); preview.className = 'material-preview'; preview.setAttribute('aria-hidden', 'true'); preview.innerHTML = '<span></span><i></i><i></i>';
     const title = document.createElement('h2'); title.textContent = material.title;
     const count = document.createElement('p'); count.textContent = `${material.slideCount} ${slideWord(material.slideCount)} · версия ${material.version}`;
     const actions = document.createElement('div'); actions.className = 'card-actions';
@@ -44,10 +53,11 @@ function renderMaterials() {
       remove.addEventListener('click', async () => { if (!confirm(`Удалить материал «${material.title}»? Прошлые сессии останутся в истории.`)) return; try { await api(`/aag/api/materials/${material.id}`, 'DELETE'); await load(); message('Материал удалён.'); } catch (issue) { message(issue.message); } });
       actions.append(remove);
     }
-    card.append(kind, title, count, actions); box.append(card);
+    card.append(preview, kind, title, count, actions); box.append(card);
   }
 }
 $('material-search').addEventListener('input', renderMaterials);
 $('show-archive').addEventListener('change', () => load().catch((issue) => message(issue.message)));
-$('login-form').addEventListener('submit', async (event) => { event.preventDefault(); const form = event.currentTarget; try { const result = await api('/aag/api/auth/login', 'POST', Object.fromEntries(new FormData(form))); csrf = result.csrfToken; form.reset(); await load(); message(''); } catch (issue) { message(issue.message); } });
-api('/aag/api/auth/me').then(async (result) => { csrf = result.csrfToken; await load(); }).catch(() => { $('login-panel').hidden = false; });
+$('library-logout').addEventListener('click', async () => { try { await api('/aag/api/auth/logout', 'POST'); csrf = null; location.href = './index.html'; } catch (issue) { message(issue.message); } });
+$('login-form').addEventListener('submit', async (event) => { event.preventDefault(); const form = event.currentTarget; try { const result = await api('/aag/api/auth/login', 'POST', Object.fromEntries(new FormData(form))); csrf = result.csrfToken; $('library-greeting').textContent = `Здравствуйте, ${result.user.displayName}`; form.reset(); await load(); message(''); } catch (issue) { message(issue.message); } });
+api('/aag/api/auth/me').then(async (result) => { csrf = result.csrfToken; $('library-greeting').textContent = `Здравствуйте, ${result.user.displayName}`; await load(); }).catch(() => { $('login-panel').hidden = false; });

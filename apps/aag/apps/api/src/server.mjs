@@ -18,7 +18,7 @@ async function body(req) {
   try { return JSON.parse(raw); } catch { error(400, 'Некорректный JSON.'); }
 }
 
-export function createApiServer({ store, materialStore, liveStore, importStore, webRoot, publicBaseUrl = process.env.PUBLIC_BASE_URL, maxJoinsPerClient = 300 }) {
+export function createApiServer({ store, materialStore, liveStore, importStore, storageQuota, webRoot, publicBaseUrl = process.env.PUBLIC_BASE_URL, maxJoinsPerClient = 300 }) {
   const root = resolve(webRoot);
   const publicUrl = publicBaseUrl ? new URL(publicBaseUrl) : null;
   const cookiePath = publicUrl?.pathname.replace(/\/$/, '') || '/';
@@ -113,6 +113,10 @@ export function createApiServer({ store, materialStore, liveStore, importStore, 
         }
         if (!session) error(401, 'Войдите в систему.');
         if (path === '/api/auth/me' && method === 'GET') return json(res, 200, { user: session.user, csrfToken: session.csrf });
+        if (path === '/api/storage' && method === 'GET') {
+          if (!['admin', 'host'].includes(session.user.role)) error(403, 'Требуются права ведущего.');
+          return json(res, 200, { storage: storageQuota?.get(session.user.id) ?? null });
+        }
         if (method !== 'GET' && req.headers['x-csrf-token'] !== session.csrf) error(403, 'Недействительный защитный токен.');
         if (importStore && path === '/api/imports' && method === 'POST') {
           if (!['admin', 'host'].includes(session.user.role)) error(403, 'Требуются права ведущего.');
@@ -227,8 +231,10 @@ export function createApiServer({ store, materialStore, liveStore, importStore, 
             if (materialId && method === 'POST' && ownerMaterials[3]) { const result = materialStore.adminRestore(materialId, ownerId); store.audit(session.user.id, 'material.restore', materialId, `Владелец №${ownerId}`); return json(res, 200, result); }
             error(405, 'Метод не поддерживается.');
           }
-          if (path === '/api/admin/users' && method === 'GET') return json(res, 200, { users: store.listUsers(url.searchParams.get('deleted') === '1') });
+          if (path === '/api/admin/users' && method === 'GET') return json(res, 200, { users: store.listUsers(url.searchParams.get('deleted') === '1').map((user) => ({ ...user, storage: storageQuota?.get(user.id) ?? null })) });
           if (path === '/api/admin/users' && method === 'POST') return json(res, 201, { user: store.createUser(await body(req), session.user.id) });
+          const storageLimitRoute = /^\/api\/admin\/users\/(\d+)\/storage-limit$/.exec(path);
+          if (storageLimitRoute && method === 'PUT') return json(res, 200, { user: store.setStorageLimit(Number(storageLimitRoute[1]), (await body(req)).storageLimitBytes, session.user.id) });
           if (path === '/api/admin/audit' && method === 'GET') return json(res, 200, { actions: store.listAudit() });
           if (path === '/api/admin/live' && method === 'GET') return json(res, 200, { events: liveStore.activeEvents() });
           const forceEnd = /^\/api\/admin\/live\/(\d+)\/end$/.exec(path);

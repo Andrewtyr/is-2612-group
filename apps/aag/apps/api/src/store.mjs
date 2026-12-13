@@ -4,7 +4,7 @@ import { dirname } from 'node:path';
 import { randomBytes, scryptSync, timingSafeEqual, createHash } from 'node:crypto';
 
 const roles = new Set(['admin', 'host', 'participant']);
-const publicUser = (row) => row && ({ id: row.id, login: row.login, displayName: row.display_name, role: row.role, createdAt: row.created_at, deletedAt: row.deleted_at });
+const publicUser = (row) => row && ({ id: row.id, login: row.login, displayName: row.display_name, role: row.role, storageLimitBytes: row.storage_limit_bytes, createdAt: row.created_at, deletedAt: row.deleted_at });
 const hashToken = (token) => createHash('sha256').update(token).digest('hex');
 const fail = (status, message) => { const error = new Error(message); error.status = status; throw error; };
 
@@ -16,6 +16,7 @@ export function createStore(path) {
     CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id), csrf TEXT NOT NULL, expires_at INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS audit (id INTEGER PRIMARY KEY, actor_id INTEGER, action TEXT NOT NULL, target_id INTEGER, created_at TEXT NOT NULL);`);
   if (!db.prepare('PRAGMA table_info(audit)').all().some((column) => column.name === 'detail')) db.exec('ALTER TABLE audit ADD COLUMN detail TEXT');
+  if (!db.prepare('PRAGMA table_info(users)').all().some((column) => column.name === 'storage_limit_bytes')) db.exec('ALTER TABLE users ADD COLUMN storage_limit_bytes INTEGER');
   const getUser = (id) => db.prepare('SELECT * FROM users WHERE id=?').get(id);
   const writeAudit = (actor, action, target, detail = null) => db.prepare('INSERT INTO audit(actor_id,action,target_id,created_at,detail) VALUES(?,?,?,?,?)').run(actor, action, target, new Date().toISOString(), detail);
   return {
@@ -25,18 +26,28 @@ export function createStore(path) {
     getUser: (id) => publicUser(getUser(id)),
     listAudit: () => db.prepare('SELECT a.id,a.actor_id,a.action,a.target_id,a.created_at,a.detail,u.display_name AS actor_name FROM audit a LEFT JOIN users u ON u.id=a.actor_id ORDER BY a.id DESC LIMIT 100').all(),
     audit: (actor, action, target, detail) => writeAudit(actor, action, target, detail),
-    createUser({ login, displayName, role, password }, actorId = null) {
+    createUser({ login, displayName, role, password, storageLimitBytes }, actorId = null) {
       login = String(login ?? '').trim().toLowerCase();
       displayName = String(displayName ?? '').trim();
       if (!/^[a-z0-9._-]{3,40}$/.test(login)) fail(400, 'Логин: 3–40 латинских букв, цифр, точек, дефисов или подчёркиваний.');
       if (!displayName || displayName.length > 100) fail(400, 'Укажите имя длиной до 100 символов.');
       if (!roles.has(role)) fail(400, 'Недопустимая роль.');
       if (typeof password !== 'string' || password.length < 12 || password.length > 200) fail(400, 'Пароль должен содержать от 12 до 200 символов.');
+      if (storageLimitBytes === undefined) storageLimitBytes = 512 * 1024 * 1024;
+      if (!Number.isSafeInteger(storageLimitBytes) || storageLimitBytes < 1024 * 1024 || storageLimitBytes > 20 * 1024 * 1024 * 1024) fail(400, 'Лимит места должен быть от 1 МБ до 20 ГБ.');
       if (db.prepare('SELECT id FROM users WHERE login=?').get(login)) fail(409, 'Такой логин уже существует.');
       const salt = randomBytes(32);
       const passwordHash = scryptSync(password, salt, 64);
-      const id = Number(db.prepare('INSERT INTO users(login,display_name,role,password_hash,salt,created_at) VALUES(?,?,?,?,?,?)').run(login, displayName, role, passwordHash, salt, new Date().toISOString()).lastInsertRowid);
+      const id = Number(db.prepare('INSERT INTO users(login,display_name,role,password_hash,salt,created_at,storage_limit_bytes) VALUES(?,?,?,?,?,?,?)').run(login, displayName, role, passwordHash, salt, new Date().toISOString(), storageLimitBytes).lastInsertRowid);
       writeAudit(actorId, 'user.create', id);
+      return publicUser(getUser(id));
+    },
+    setStorageLimit(id, storageLimitBytes, actorId) {
+      const row = getUser(id);
+      if (!row || row.deleted_at) fail(404, 'Пользователь не найден.');
+      if (!Number.isSafeInteger(storageLimitBytes) || storageLimitBytes < 1024 * 1024 || storageLimitBytes > 20 * 1024 * 1024 * 1024) fail(400, 'Лимит места должен быть от 1 МБ до 20 ГБ.');
+      db.prepare('UPDATE users SET storage_limit_bytes=? WHERE id=?').run(storageLimitBytes, id);
+      writeAudit(actorId, 'user.storage_limit', id, `${Math.round(storageLimitBytes / 1024 / 1024)} МБ`);
       return publicUser(getUser(id));
     },
     authenticate(login, password) {

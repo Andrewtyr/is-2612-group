@@ -201,7 +201,7 @@ export function validateMaterial(input) {
   return { title, audience, description, aspectRatio, slides };
 }
 
-export function createMaterialStore(path, sample) {
+export function createMaterialStore(path, sample, quota = null) {
   mkdirSync(dirname(path), { recursive: true });
   const db = new DatabaseSync(path);
   db.exec(`PRAGMA journal_mode=WAL;
@@ -220,6 +220,7 @@ export function createMaterialStore(path, sample) {
   };
   return {
     close: () => db.close(),
+    setQuota(value) { quota = value; },
     listForOwner(ownerId, archived = false) {
       if (!Number.isInteger(ownerId) || ownerId < 1) fail(400, 'Некорректный владелец материала.');
       const rows = db.prepare(`SELECT * FROM materials WHERE owner_id=? AND deleted_at IS ${archived ? 'NOT ' : ''}NULL ORDER BY updated_at DESC,id DESC`).all(ownerId);
@@ -249,8 +250,10 @@ export function createMaterialStore(path, sample) {
     get(id, actorId) { return rowToMaterial(getRow(id, actorId)); },
     create(input, actorId) {
       const content = validateMaterial(input);
+      const contentJson = JSON.stringify(content);
+      quota?.assertChange(actorId, Buffer.byteLength(contentJson));
       const time = new Date().toISOString();
-      const id = Number(db.prepare('INSERT INTO materials(owner_id,title,content_json,created_at,updated_at) VALUES(?,?,?,?,?)').run(actorId, content.title, JSON.stringify(content), time, time).lastInsertRowid);
+      const id = Number(db.prepare('INSERT INTO materials(owner_id,title,content_json,created_at,updated_at) VALUES(?,?,?,?,?)').run(actorId, content.title, contentJson, time, time).lastInsertRowid);
       return this.get(id, actorId);
     },
     update(id, input, actorId) {
@@ -258,7 +261,9 @@ export function createMaterialStore(path, sample) {
       if (row.owner_id === 0) fail(403, 'Образец нельзя изменять. Создайте свою копию.');
       if (input.version !== undefined && input.version !== row.version) fail(409, 'Материал изменён в другой вкладке. Обновите страницу перед сохранением.');
       const content = validateMaterial(input);
-      db.prepare('UPDATE materials SET title=?,content_json=?,version=version+1,updated_at=? WHERE id=? AND version=?').run(content.title, JSON.stringify(content), new Date().toISOString(), id, row.version);
+      const contentJson = JSON.stringify(content);
+      quota?.assertChange(actorId, Buffer.byteLength(contentJson) - Buffer.byteLength(row.content_json));
+      db.prepare('UPDATE materials SET title=?,content_json=?,version=version+1,updated_at=? WHERE id=? AND version=?').run(content.title, contentJson, new Date().toISOString(), id, row.version);
       return this.get(id, actorId);
     },
     remove(id, actorId) {

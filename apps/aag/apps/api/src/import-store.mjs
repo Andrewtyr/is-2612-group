@@ -1,5 +1,5 @@
 import { DatabaseSync } from 'node:sqlite';
-import { mkdir, open, rm, stat } from 'node:fs/promises';
+import { mkdir, open, readdir, rm, stat } from 'node:fs/promises';
 import { basename, extname, join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { renderDocument } from './import-renderer.mjs';
@@ -13,7 +13,7 @@ const fileType = (name, contentType) => {
   fail(400, 'Загрузите файл PDF или PPTX с правильным типом.');
 };
 
-export function createImportStore(dbPath, uploadRoot, renderer = renderDocument) {
+export function createImportStore(dbPath, uploadRoot, renderer = renderDocument, quota = null) {
   const db = new DatabaseSync(dbPath);
   db.exec(`PRAGMA journal_mode=WAL;
     CREATE TABLE IF NOT EXISTS imports (id TEXT PRIMARY KEY, owner_id INTEGER NOT NULL, original_name TEXT NOT NULL, extension TEXT NOT NULL, slide_count INTEGER NOT NULL, created_at TEXT NOT NULL);
@@ -44,17 +44,20 @@ export function createImportStore(dbPath, uploadRoot, renderer = renderDocument)
       if (!name || name.length > 200) fail(400, 'Укажите имя файла до 200 символов.');
       const extension = fileType(name, contentType);
       if (Number(req.headers['content-length']) > maxUploadBytes) fail(413, 'Файл больше 50 МБ.');
+      const declaredBytes = Number(req.headers['content-length']);
+      const reservation = quota?.reserve(ownerId, Number.isInteger(declaredBytes) && declaredBytes > 0 ? declaredBytes : maxUploadBytes);
       const id = randomUUID();
       const directory = join(uploadRoot, id);
       const sourcePath = join(directory, `original${extension}`);
-      await mkdir(directory, { recursive: true });
       try {
+        await mkdir(directory, { recursive: true });
         const output = await open(sourcePath, 'wx');
         let size = 0;
         try {
           for await (const chunk of req) {
             size += chunk.length;
             if (size > maxUploadBytes) fail(413, 'Файл больше 50 МБ.');
+            reservation?.ensure(size);
             let offset = 0;
             while (offset < chunk.length) offset += (await output.write(chunk, offset, chunk.length - offset)).bytesWritten;
           }
@@ -75,9 +78,12 @@ export function createImportStore(dbPath, uploadRoot, renderer = renderDocument)
           try { await file.read(signature, 0, 8, 0); } finally { await file.close(); }
           if (image.size < 8 || image.size > 10 * 1024 * 1024 || signature.toString('hex') !== '89504e470d0a1a0a') fail(400, `Не удалось проверить слайд ${page}.`);
         }
+        const totalBytes = (await Promise.all((await readdir(directory)).map(async (name) => (await stat(join(directory, name))).size))).reduce((sum, bytes) => sum + bytes, 0);
+        reservation?.check(totalBytes);
         db.prepare('INSERT INTO imports(id,owner_id,original_name,extension,slide_count,created_at) VALUES(?,?,?,?,?,?)').run(id, ownerId, name, extension, slideCount, new Date().toISOString());
         return { id, name, slideCount, slides: Array.from({ length: slideCount }, (_, index) => ({ type: 'imported', title: `Слайд ${index + 1}`, importId: id, page: index + 1 })) };
       } catch (error) { await rm(directory, { recursive: true, force: true }); throw error; }
+      finally { reservation?.release(); }
     },
     pagePath(id, page) {
       const record = get(id);
@@ -91,17 +97,20 @@ export function createImportStore(dbPath, uploadRoot, renderer = renderDocument)
       const video = type.startsWith('video/');
       const max = (video ? 100 : 10) * 1024 * 1024;
       if (Number(req.headers['content-length']) > max) fail(413, `Файл больше ${video ? 100 : 10} МБ.`);
+      const declaredBytes = Number(req.headers['content-length']);
+      const reservation = quota?.reserve(ownerId, Number.isInteger(declaredBytes) && declaredBytes > 0 ? declaredBytes : max);
       const id = randomUUID();
       const directory = join(uploadRoot, 'assets');
       const path = join(directory, id + extension);
-      await mkdir(directory, { recursive: true });
       try {
+        await mkdir(directory, { recursive: true });
         const file = await open(path, 'wx');
         let size = 0;
         try {
           for await (const chunk of req) {
             size += chunk.length;
             if (size > max) fail(413, `Файл больше ${video ? 100 : 10} МБ.`);
+            reservation?.ensure(size);
             let offset = 0;
             while (offset < chunk.length) offset += (await file.write(chunk, offset, chunk.length - offset)).bytesWritten;
           }
@@ -111,9 +120,11 @@ export function createImportStore(dbPath, uploadRoot, renderer = renderDocument)
         try { await source.read(header, 0, 16, 0); } finally { await source.close(); }
         const valid = extension === '.png' ? header.subarray(0, 8).toString('hex') === '89504e470d0a1a0a' : extension === '.jpg' ? header.subarray(0, 3).toString('hex') === 'ffd8ff' : extension === '.mp4' ? size >= 12 && header.toString('ascii', 4, 8) === 'ftyp' : header.subarray(0, 4).toString('hex') === '1a45dfa3';
         if (!valid) fail(400, 'Формат медиафайла не соответствует файлу.');
+        reservation?.check(size);
         db.prepare('INSERT INTO assets(id,owner_id,extension,created_at) VALUES(?,?,?,?)').run(id, ownerId, extension, new Date().toISOString());
         return { id };
       } catch (error) { await rm(path, { force: true }); throw error; }
+      finally { reservation?.release(); }
     },
     assetPath(id) {
       const row = db.prepare('SELECT extension FROM assets WHERE id=?').get(id);

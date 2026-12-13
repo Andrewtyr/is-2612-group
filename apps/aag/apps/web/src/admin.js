@@ -17,6 +17,7 @@ adminPanel.innerHTML = `
       <label>Имя<input name="displayName" required maxlength="100" autocomplete="off"></label>
       <label>Роль<select name="role"><option value="host">Ведущий</option><option value="participant">Участник</option><option value="admin">Администратор</option></select></label>
       <label>Пароль<input name="password" type="password" required minlength="12" autocomplete="new-password"></label>
+      <label>Место для презентаций, МБ<input name="storageLimitMb" type="number" min="1" max="20480" step="1" value="512" required></label>
       <button class="button button-primary">Создать учётную запись</button></form></div></div>
   <p id="admin-message" class="admin-message" role="status" aria-live="polite"></p>`;
 
@@ -40,6 +41,8 @@ async function request(path, { method = 'GET', data } = {}) {
 }
 const showMessage = (value) => { message.textContent = value; };
 const roleName = { admin: 'Администратор', host: 'Ведущий', participant: 'Участник' };
+const mib = 1024 * 1024;
+const sizeText = (bytes) => bytes >= 1024 * mib ? `${(bytes / 1024 / mib).toLocaleString('ru-RU', { maximumFractionDigits: 1 })} ГБ` : `${(bytes / mib).toLocaleString('ru-RU', { maximumFractionDigits: 1 })} МБ`;
 
 async function loadUsers() {
   const { users } = await request('/aag/api/admin/users?deleted=1');
@@ -60,7 +63,27 @@ function renderUsers() {
     const name = document.createElement('strong'); name.textContent = user.displayName;
     const detail = document.createElement('small'); detail.textContent = `${user.login} · ${roleName[user.role]}`;
     const status = document.createElement('span'); status.className = `admin-status${user.deletedAt ? ' inactive' : ''}`; status.textContent = user.deletedAt ? 'Отключён' : 'Активен';
-    identity.append(name, detail); row.append(identity, status);
+    identity.append(name, detail);
+    if (user.storage) {
+      const storage = document.createElement('div'); storage.className = 'admin-storage';
+      const used = document.createElement('small'); used.textContent = `Место: ${sizeText(user.storage.usedBytes)} из ${user.storage.limitBytes === null ? 'без лимита' : sizeText(user.storage.limitBytes)}`;
+      const meter = document.createElement('progress'); meter.max = user.storage.limitBytes || Math.max(user.storage.usedBytes, 1); meter.value = Math.min(user.storage.usedBytes, meter.max); meter.setAttribute('aria-label', `Занято место: ${used.textContent}`);
+      storage.append(used, meter); identity.append(storage);
+    }
+    row.append(identity, status);
+    if (!user.deletedAt) {
+      const changeLimit = document.createElement('button'); changeLimit.className = 'button button-outline'; changeLimit.textContent = 'Лимит места';
+      changeLimit.addEventListener('click', () => {
+        if (row.querySelector('.admin-quota-form')) return;
+        const form = document.createElement('form'); form.className = 'admin-quota-form';
+        const label = document.createElement('label'); label.textContent = 'Лимит, МБ';
+        const input = document.createElement('input'); input.type = 'number'; input.min = '1'; input.max = '20480'; input.step = '1'; input.required = true; input.value = String(Math.round((user.storageLimitBytes ?? 512 * mib) / mib));
+        const submit = document.createElement('button'); submit.textContent = 'Сохранить';
+        const cancel = document.createElement('button'); cancel.type = 'button'; cancel.className = 'button button-outline'; cancel.textContent = 'Отмена'; cancel.addEventListener('click', () => form.remove());
+        label.append(input); form.append(label, submit, cancel); row.append(form); input.focus();
+        form.addEventListener('submit', async (event) => { event.preventDefault(); try { await request(`/aag/api/admin/users/${user.id}/storage-limit`, { method: 'PUT', data: { storageLimitBytes: Number(input.value) * mib } }); await Promise.all([loadUsers(), loadAudit()]); showMessage('Лимит места обновлён.'); } catch (issue) { showMessage(issue.message); } });
+      }); row.append(changeLimit);
+    }
     const materials = document.createElement('button'); materials.className = 'button button-outline'; materials.textContent = 'Материалы';
     materials.addEventListener('click', () => { selectedOwner = user; document.getElementById('admin-materials-panel').hidden = false; document.getElementById('admin-materials-heading').textContent = `Материалы: ${user.displayName}`; loadUserMaterials().catch((issue) => showMessage(issue.message)); });
     row.append(materials);
@@ -148,7 +171,7 @@ document.getElementById('admin-login-form').addEventListener('submit', async (ev
 document.getElementById('admin-create-form').addEventListener('submit', async (event) => {
   event.preventDefault(); showMessage('');
   const form = event.currentTarget;
-  try { await request('/aag/api/admin/users', { method: 'POST', data: Object.fromEntries(new FormData(form)) }); form.reset(); await loadUsers(); await loadAudit(); showMessage('Пользователь создан.'); }
+  try { const data = Object.fromEntries(new FormData(form)); data.storageLimitBytes = Number(data.storageLimitMb) * mib; delete data.storageLimitMb; await request('/aag/api/admin/users', { method: 'POST', data }); form.reset(); await loadUsers(); await loadAudit(); showMessage('Пользователь создан.'); }
   catch (issue) { showMessage(issue.message); }
 });
 document.getElementById('admin-logout').addEventListener('click', async () => {
