@@ -1,14 +1,35 @@
-window.aagFonts = ['Manrope', 'Arial', 'Verdana', 'Georgia', 'Times New Roman', 'Courier New'];
+window.aagFonts = ['Manrope', 'Inter', 'Montserrat', 'Roboto', 'Open Sans', 'PT Sans', 'PT Serif', 'Noto Sans', 'Noto Serif', 'Oswald', 'Ubuntu', 'Arial', 'Verdana', 'Georgia', 'Times New Roman', 'Courier New'];
+window.aagShapeCatalog = [
+  ['rectangle', 'Прямоугольник', '▭'], ['rounded', 'Скруглённый', '▢'], ['ellipse', 'Овал', '◯'],
+  ['triangle', 'Треугольник', '△'], ['diamond', 'Ромб', '◇'], ['pentagon', 'Пятиугольник', '⬠'],
+  ['hexagon', 'Шестиугольник', '⬡'], ['right-arrow', 'Стрелка вправо', '➜'], ['left-arrow', 'Стрелка влево', '⬅'],
+  ['chevron', 'Шеврон', '❯'], ['star', 'Звезда', '☆'], ['heart', 'Сердце', '♡'],
+  ['parallelogram', 'Параллелограмм', '▱'], ['trapezoid', 'Трапеция', '⏢'], ['line', 'Линия', '╱'],
+];
+const shapeClips = {
+  triangle: 'polygon(50% 0,100% 100%,0 100%)', diamond: 'polygon(50% 0,100% 50%,50% 100%,0 50%)',
+  pentagon: 'polygon(50% 0,100% 38%,81% 100%,19% 100%,0 38%)', hexagon: 'polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%)',
+  'right-arrow': 'polygon(0 25%,62% 25%,62% 0,100% 50%,62% 100%,62% 75%,0 75%)',
+  'left-arrow': 'polygon(38% 0,38% 25%,100% 25%,100% 75%,38% 75%,38% 100%,0 50%)',
+  chevron: 'polygon(0 0,65% 0,100% 50%,65% 100%,0 100%,35% 50%)',
+  star: 'polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 94%,50% 72%,21% 94%,32% 57%,2% 35%,39% 35%)',
+  heart: 'polygon(50% 17%,62% 3%,78% 0,94% 10%,100% 28%,95% 47%,50% 100%,5% 47%,0 28%,6% 10%,22% 0,38% 3%)',
+  parallelogram: 'polygon(24% 0,100% 0,76% 100%,0 100%)', trapezoid: 'polygon(25% 0,75% 0,100% 100%,0 100%)',
+  line: 'polygon(0 47%,100% 47%,100% 53%,0 53%)',
+};
+const fontFallback = (name) => ['PT Serif', 'Noto Serif', 'Georgia', 'Times New Roman'].includes(name) ? 'serif' : name === 'Courier New' ? 'monospace' : 'sans-serif';
 window.applyTextStyles = (root, slide) => {
   root.style.containerType = 'inline-size';
   for (const [key, selector] of Object.entries({ title: ':scope > h1, :scope > h2', body: ':scope > p', options: ':scope > ol, :scope > ul' })) {
     const style = slide.textStyles?.[key];
     for (const element of root.querySelectorAll(selector)) {
-      element.style.fontFamily = style ? `"${style.fontFamily}", sans-serif` : '';
+      element.style.fontFamily = style ? `"${style.fontFamily}", ${fontFallback(style.fontFamily)}` : '';
       element.style.fontSize = style ? `${style.fontSize / 16}cqw` : '';
       element.style.fontWeight = style ? style.bold ? '700' : '400' : '';
       element.style.fontStyle = style?.italic ? 'italic' : '';
       element.style.textDecoration = style?.underline ? 'underline' : '';
+      if (style?.strike) element.style.textDecoration = `${style.underline ? 'underline ' : ''}line-through`;
+      element.style.lineHeight = style?.lineHeight || '';
       element.style.textAlign = style?.align || '';
       element.style.color = style?.color || '';
     }
@@ -33,7 +54,7 @@ window.renderSlideElements = function renderSlideElements(slide, { editable = fa
     const position = () => { for (const key of ['x', 'y']) object.style[key === 'x' ? 'left' : 'top'] = `${element[key]}%`; for (const key of ['w', 'h']) object.style[key === 'w' ? 'width' : 'height'] = `${element[key]}%`; };
     position();
     if (element.rotation) object.style.transform = `rotate(${element.rotation}deg)`;
-    if (element.type === 'shape') { object.style.backgroundColor = element.color; if (element.shape === 'ellipse') object.style.borderRadius = '50%'; }
+    if (element.type === 'shape') { const fill = document.createElement('span'); fill.className = 'slide-shape-fill'; fill.style.backgroundColor = element.color; if (element.shape === 'ellipse') fill.style.borderRadius = '50%'; else if (element.shape === 'rounded') fill.style.borderRadius = '16%'; else if (shapeClips[element.shape]) fill.style.clipPath = shapeClips[element.shape]; object.append(fill); }
     else if (element.type === 'table') {
       const table = document.createElement('table'); table.className = 'slide-data-table';
       for (const [rowIndex, row] of element.cells.entries()) {
@@ -84,16 +105,17 @@ window.renderSlideElements = function renderSlideElements(slide, { editable = fa
           if (run.underline !== undefined) span.style.textDecoration = run.underline ? 'underline' : 'none';
           if (run.color) span.style.color = run.color;
           if (run.fontSize) span.style.fontSize = `${run.fontSize / 16}cqw`;
-          if (run.fontFamily) span.style.fontFamily = `"${run.fontFamily}", sans-serif`;
+          if (run.fontFamily) span.style.fontFamily = `"${run.fontFamily}", ${fontFallback(run.fontFamily)}`;
           object.append(span);
         }
       } else object.textContent = element.text;
       object.style.color = element.color;
       object.style.fontSize = `${element.fontSize / 16}cqw`;
-      object.style.fontFamily = `"${element.fontFamily || 'Manrope'}", sans-serif`;
+      object.style.fontFamily = `"${element.fontFamily || 'Manrope'}", ${fontFallback(element.fontFamily)}`;
       object.style.fontWeight = element.bold ? '700' : '400';
       object.style.fontStyle = element.italic ? 'italic' : 'normal';
-      object.style.textDecoration = element.underline ? 'underline' : 'none';
+      object.style.textDecoration = [element.underline ? 'underline' : '', element.strike ? 'line-through' : ''].filter(Boolean).join(' ') || 'none';
+      object.style.lineHeight = element.lineHeight || '';
       object.style.textAlign = element.align;
     }
     if (editable) {

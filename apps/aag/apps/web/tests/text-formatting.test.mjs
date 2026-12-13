@@ -9,7 +9,7 @@ test('slide typography applies to headings and resets when switching to an unfor
   const heading = { style: {} }, body = { style: {} }, options = { style: {} };
   const root = { style: {}, querySelectorAll: (selector) => selector.includes('h1') ? [heading] : selector.includes('> p') ? [body] : [options] };
   window.applyTextStyles(root, { textStyles: { title: { fontFamily: 'Georgia', fontSize: 64, bold: false }, options: { fontFamily: 'Verdana', fontSize: 32, bold: true } } });
-  assert.equal(heading.style.fontFamily, '"Georgia", sans-serif');
+  assert.equal(heading.style.fontFamily, '"Georgia", serif');
   assert.equal(heading.style.fontSize, '4cqw');
   assert.equal(heading.style.fontWeight, '400');
   assert.equal(options.style.fontWeight, '700');

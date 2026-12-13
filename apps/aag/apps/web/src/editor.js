@@ -317,7 +317,7 @@ function appendElementFields(box, slide) {
         }
         box.append(node('small', 'Перетаскивайте элемент и угловые маркеры. Shift при изменении размера — свободные пропорции. Стрелки — точное перемещение.'));
       }
-      if (element.type === 'shape') { const label = document.createElement('label'); label.textContent = 'Фигура'; const select = document.createElement('select'); for (const [value, name] of [['rectangle', 'Прямоугольник'], ['ellipse', 'Эллипс']]) { const option = new Option(name, value); select.append(option); } select.value = element.shape || 'rectangle'; select.addEventListener('change', () => { element.shape = select.value; changed(); renderCanvas(); }); label.append(select); box.append(label); }
+      if (element.type === 'shape') { const label = document.createElement('label'); label.textContent = 'Фигура'; const select = document.createElement('select'); for (const [value, name] of window.aagShapeCatalog) select.append(new Option(name, value)); select.value = element.shape || 'rectangle'; select.addEventListener('change', () => { element.shape = select.value; changed(); renderCanvas(); }); label.append(select); box.append(label); }
       if (element.type === 'text') {
         box.append(fontPicker(element.fontFamily, (value) => { element.fontFamily = value; changed(); renderCanvas(); }));
         const bold = document.createElement('label'); const input = document.createElement('input'); input.type = 'checkbox'; input.checked = !!element.bold; bold.append(input, document.createTextNode(' Жирный текст')); input.addEventListener('change', () => { element.bold = input.checked; changed(); renderCanvas(); }); box.append(bold);
@@ -610,7 +610,8 @@ function ensureElements() {
   return slide.elements;
 }
 $('add-text').addEventListener('click', () => { if ((current().elements?.length || 0) >= 40) return message('На слайде может быть не более 40 элементов.'); const elements = ensureElements(); if (elements.length >= 40) return message('На слайде может быть не более 40 элементов.'); const element = window.editorSlideTools.createElement('text'); element.color = current().type === 'imported' ? '#17251c' : window.editorSlideTools.designInk(current().design || 'academy'); elements.push(element); selectedElement = elements.length - 1; changed(); render(); });
-$('add-shape').addEventListener('click', () => { if ((current().elements?.length || 0) >= 40) return message('На слайде может быть не более 40 элементов.'); const elements = ensureElements(); if (elements.length >= 40) return message('На слайде может быть не более 40 элементов.'); elements.push(window.editorSlideTools.createElement('shape')); selectedElement = elements.length - 1; changed(); render(); });
+window.addEditorShape = (shape = 'rectangle') => { if ((current().elements?.length || 0) >= 40) return message('На слайде может быть не более 40 элементов.'); const elements = ensureElements(); if (elements.length >= 40) return message('На слайде может быть не более 40 элементов.'); const element = window.editorSlideTools.createElement('shape'); element.shape = shape; if (shape === 'line') Object.assign(element, { w: 38, h: 8 }); if (['star', 'heart', 'pentagon', 'hexagon'].includes(shape)) Object.assign(element, { w: 20, h: 26 }); elements.push(element); selectedElement = elements.length - 1; changed(); render(); };
+$('add-shape').addEventListener('click', () => window.addEditorShape());
 for (const type of ['table', 'chart']) $(`add-${type}`).addEventListener('click', () => {
   if ((current().elements?.length || 0) >= 40) return message('На слайде может быть не более 40 элементов.');
   const elements = ensureElements();
@@ -618,7 +619,7 @@ for (const type of ['table', 'chart']) $(`add-${type}`).addEventListener('click'
   elements.push(window.editorSlideTools.createElement(type)); selectedElement = elements.length - 1; changed(); render();
 });
 $('question-add-text').addEventListener('click', () => { const elements = ensureElements(); if (elements.length >= 40) return message('На слайде может быть не более 40 элементов.'); const element = window.editorSlideTools.createElement('text'); element.color = window.editorSlideTools.designInk(current().design || 'academy'); elements.push(element); selectedElement = elements.length - 1; changed(); render(); });
-$('question-add-shape').addEventListener('click', () => { const elements = ensureElements(); if (elements.length >= 40) return message('На слайде может быть не более 40 элементов.'); elements.push(window.editorSlideTools.createElement('shape')); selectedElement = elements.length - 1; changed(); render(); });
+$('question-add-shape').addEventListener('click', () => window.addEditorShape());
 async function uploadMedia(file, replacement = null) {
   const contentType = file.type || ({ png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', mp4: 'video/mp4', webm: 'video/webm' }[file.name.split('.').pop().toLowerCase()]);
   const video = ['video/mp4', 'video/webm'].includes(contentType);

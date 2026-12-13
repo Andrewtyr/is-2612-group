@@ -1,11 +1,16 @@
 // The ribbon edits the same slide data as the inspector on the right.
 const ribbonFont = $('ribbon-font');
-window.aagFonts.forEach((font) => ribbonFont.append(new Option(font, font)));
+window.aagFonts.forEach((font) => { const option = new Option(font, font); option.style.fontFamily = `"${font}", sans-serif`; ribbonFont.append(option); });
+for (const [shape, label, glyph] of window.aagShapeCatalog) {
+  const button = document.createElement('button'); button.type = 'button'; button.className = 'ribbon-shape-choice'; button.textContent = glyph; button.title = label; button.setAttribute('aria-label', `Вставить: ${label}`);
+  button.addEventListener('click', () => window.addEditorShape(shape));
+  $('ribbon-shape-gallery').append(button);
+}
 
 const ribbonDefaults = {
-  title: { fontFamily: 'Manrope', fontSize: 64, bold: true },
-  body: { fontFamily: 'Manrope', fontSize: 32, bold: false },
-  options: { fontFamily: 'Manrope', fontSize: 35, bold: false },
+  title: { fontFamily: 'Manrope', fontSize: 64, bold: true, lineHeight: 1.2 },
+  body: { fontFamily: 'Manrope', fontSize: 32, bold: false, lineHeight: 1.2 },
+  options: { fontFamily: 'Manrope', fontSize: 35, bold: false, lineHeight: 1.2 },
 };
 const ribbonTextElement = () => current().elements?.[selectedElement]?.type === 'text' ? current().elements[selectedElement] : null;
 const ribbonHasBuiltInText = () => current().type !== 'imported' && (isQuestion(current()) || !current().elements?.length);
@@ -37,13 +42,16 @@ window.refreshEditorRibbon = () => {
   $('ribbon-target').value = textElement ? 'element' : ribbonTextKey;
   const style = ribbonStyle();
   const disabled = !style;
-  for (const id of ['ribbon-font', 'ribbon-size', 'ribbon-size-up', 'ribbon-size-down', 'ribbon-bold', 'ribbon-italic', 'ribbon-underline', 'ribbon-align-left', 'ribbon-align-center', 'ribbon-align-right', 'ribbon-text-color']) $(id).disabled = disabled;
+  for (const id of ['ribbon-font', 'ribbon-size', 'ribbon-size-up', 'ribbon-size-down', 'ribbon-bold', 'ribbon-italic', 'ribbon-underline', 'ribbon-strike', 'ribbon-clear', 'ribbon-align-left', 'ribbon-align-center', 'ribbon-align-right', 'ribbon-text-color', 'ribbon-line-height']) $(id).disabled = disabled;
+  $('ribbon-case').disabled = disabled || ribbonTextKey === 'options' && !textElement;
+  for (const id of ['ribbon-bullets', 'ribbon-numbering']) $(id).disabled = !textElement;
   if (style) {
     ribbonFont.value = style.fontFamily || 'Manrope';
     $('ribbon-size').max = textElement ? '72' : '96';
     $('ribbon-size').value = style.fontSize || 32;
-    for (const [id, active] of [['ribbon-bold', !!style.bold], ['ribbon-italic', !!style.italic], ['ribbon-underline', !!style.underline], ['ribbon-align-left', (style.align || 'left') === 'left'], ['ribbon-align-center', style.align === 'center'], ['ribbon-align-right', style.align === 'right']]) $(id).setAttribute('aria-pressed', String(active));
+    for (const [id, active] of [['ribbon-bold', !!style.bold], ['ribbon-italic', !!style.italic], ['ribbon-underline', !!style.underline], ['ribbon-strike', !!style.strike], ['ribbon-align-left', (style.align || 'left') === 'left'], ['ribbon-align-center', style.align === 'center'], ['ribbon-align-right', style.align === 'right']]) $(id).setAttribute('aria-pressed', String(active));
     $('ribbon-text-color').value = style.color || '#ffffff';
+    $('ribbon-line-height').value = String(style.lineHeight || 1.2);
   }
   $('ribbon-background').value = slide.background || '#006f37';
   $('ribbon-aspect').value = material.aspectRatio || '16:9';
@@ -85,8 +93,29 @@ for (const [id, delta] of [['ribbon-size-up', 2], ['ribbon-size-down', -2]]) $(i
   const maximum = ribbonTextElement() ? 72 : 96;
   updateRibbonStyle('fontSize', Math.max(12, Math.min(maximum, (ribbonStyle()?.fontSize || 32) + delta)));
 });
-for (const [id, property] of [['ribbon-bold', 'bold'], ['ribbon-italic', 'italic'], ['ribbon-underline', 'underline']]) $(id).addEventListener('click', () => updateRibbonStyle(property, !ribbonStyle()?.[property]));
+for (const [id, property] of [['ribbon-bold', 'bold'], ['ribbon-italic', 'italic'], ['ribbon-underline', 'underline'], ['ribbon-strike', 'strike']]) $(id).addEventListener('click', () => updateRibbonStyle(property, !ribbonStyle()?.[property]));
 for (const [id, align] of [['ribbon-align-left', 'left'], ['ribbon-align-center', 'center'], ['ribbon-align-right', 'right']]) $(id).addEventListener('click', () => updateRibbonStyle('align', align));
+$('ribbon-line-height').addEventListener('change', (event) => updateRibbonStyle('lineHeight', Number(event.target.value)));
+$('ribbon-clear').addEventListener('click', () => {
+  const element = ribbonTextElement();
+  if (element) { for (const key of ['runs', 'fontFamily', 'fontSize', 'bold', 'italic', 'underline', 'strike', 'align', 'lineHeight']) delete element[key]; Object.assign(element, { fontFamily: 'Manrope', fontSize: 28, bold: false, align: 'left', color: current().type === 'imported' ? '#17251c' : window.editorSlideTools.designInk(current().design || 'academy') }); }
+  else if (current().textStyles) delete current().textStyles[ribbonTextKey];
+  changed(); renderCanvas(); renderFields(); window.refreshEditorRibbon();
+});
+$('ribbon-case').addEventListener('change', (event) => {
+  const mode = event.target.value; event.target.value = ''; if (!mode) return;
+  const element = ribbonTextElement();
+  if (element) { element.text = window.editorTextTools.changeCase(element.text, mode); if (element.runs) element.runs = element.runs.map((run) => ({ ...run, text: window.editorTextTools.changeCase(run.text, mode) })); }
+  else if (ribbonTextKey === 'title' || ribbonTextKey === 'body') current()[ribbonTextKey] = window.editorTextTools.changeCase(current()[ribbonTextKey], mode);
+  changed(); renderCanvas(); renderFields();
+});
+for (const [id, kind] of [['ribbon-bullets', 'bullet'], ['ribbon-numbering', 'number']]) $(id).addEventListener('click', () => {
+  const element = ribbonTextElement(); if (!element) return;
+  const formatted = window.editorTextTools.formatList(element.text, kind);
+  if (formatted.length > 1000) return message('Текст элемента не должен превышать 1000 символов.');
+  element.text = formatted; delete element.runs;
+  changed(); renderCanvas(); renderFields();
+});
 $('ribbon-text-color').addEventListener('input', (event) => updateRibbonStyle('color', event.target.value));
 $('ribbon-background').addEventListener('input', (event) => { current().background = event.target.value; changed(); renderCanvas(); renderFields(); });
 $('ribbon-reset-background').addEventListener('click', () => { delete current().background; changed(); render(); });

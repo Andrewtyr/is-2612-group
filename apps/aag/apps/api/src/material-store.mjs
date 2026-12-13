@@ -4,7 +4,8 @@ import { dirname } from 'node:path';
 import { normalizeVideoUrl } from './video-sources.mjs';
 
 const fail = (status, message) => { const issue = new Error(message); issue.status = status; throw issue; };
-const fonts = ['Manrope', 'Arial', 'Verdana', 'Georgia', 'Times New Roman', 'Courier New'];
+const fonts = ['Manrope', 'Inter', 'Montserrat', 'Roboto', 'Open Sans', 'PT Sans', 'PT Serif', 'Noto Sans', 'Noto Serif', 'Oswald', 'Ubuntu', 'Arial', 'Verdana', 'Georgia', 'Times New Roman', 'Courier New'];
+const shapes = ['rectangle', 'rounded', 'ellipse', 'triangle', 'diamond', 'pentagon', 'hexagon', 'right-arrow', 'left-arrow', 'chevron', 'star', 'heart', 'parallelogram', 'trapezoid', 'line'];
 const font = (value) => { if (!fonts.includes(value)) fail(400, 'Выберите шрифт из списка.'); return value; };
 const cleanText = (value, limit, required = false) => {
   if (typeof value !== 'string') { if (required) fail(400, 'Заполните обязательные поля материала.'); return ''; }
@@ -48,7 +49,7 @@ export function validateMaterial(input) {
         if (!style || typeof style !== 'object' || Array.isArray(style)) fail(400, 'Некорректное оформление текста.');
         if (typeof style.bold !== 'boolean') fail(400, 'Некорректное начертание текста.');
         const formatting = { fontFamily: font(style.fontFamily), fontSize: boundedInt(style.fontSize, 12, 96, 32), bold: style.bold };
-        for (const property of ['italic', 'underline']) {
+        for (const property of ['italic', 'underline', 'strike']) {
           if (style[property] === undefined) continue;
           if (typeof style[property] !== 'boolean') fail(400, 'Некорректное начертание текста.');
           formatting[property] = style[property];
@@ -57,6 +58,7 @@ export function validateMaterial(input) {
           if (!['left', 'center', 'right'].includes(style.align)) fail(400, 'Некорректное выравнивание текста.');
           formatting.align = style.align;
         }
+        if (style.lineHeight !== undefined) { if (![1, 1.2, 1.5, 2].includes(style.lineHeight)) fail(400, 'Некорректный межстрочный интервал.'); formatting.lineHeight = style.lineHeight; }
         if (style.color !== undefined) {
           if (typeof style.color !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(style.color)) fail(400, 'Некорректный цвет текста.');
           formatting.color = style.color;
@@ -139,7 +141,7 @@ export function validateMaterial(input) {
         if (typeof color !== 'string' || !/^#[0-9a-f]{6}$/i.test(color)) fail(400, 'Некорректный цвет элемента.');
         if (element.type === 'shape') {
           const shape = element.shape ?? 'rectangle';
-          if (!['rectangle', 'ellipse'].includes(shape)) fail(400, 'Некорректная фигура.');
+          if (!shapes.includes(shape)) fail(400, 'Некорректная фигура.');
           return { type: 'shape', ...id, ...position, color, ...(element.shape !== undefined ? { shape } : {}) };
         }
         const text = cleanText(element.text, 1000, true);
@@ -167,9 +169,11 @@ export function validateMaterial(input) {
         }
         if (element.italic !== undefined && typeof element.italic !== 'boolean') fail(400, 'Некорректный стиль текста.');
         if (element.underline !== undefined && typeof element.underline !== 'boolean') fail(400, 'Некорректный стиль текста.');
+        if (element.strike !== undefined && typeof element.strike !== 'boolean') fail(400, 'Некорректный стиль текста.');
+        if (element.lineHeight !== undefined && ![1, 1.2, 1.5, 2].includes(element.lineHeight)) fail(400, 'Некорректный межстрочный интервал.');
         if (element.bold !== undefined && typeof element.bold !== 'boolean') fail(400, 'Некорректный стиль текста.');
         if (element.align !== undefined && !['left', 'center', 'right'].includes(element.align)) fail(400, 'Некорректное выравнивание текста.');
-        return { type: 'text', ...id, ...position, color, text, ...(runs ? { runs } : {}), fontFamily: font(element.fontFamily ?? 'Manrope'), fontSize: boundedInt(element.fontSize, 12, 72, 28), bold: element.bold ?? false, ...(element.italic !== undefined ? { italic: element.italic } : {}), ...(element.underline !== undefined ? { underline: element.underline } : {}), align: element.align ?? 'left' };
+        return { type: 'text', ...id, ...position, color, text, ...(runs ? { runs } : {}), fontFamily: font(element.fontFamily ?? 'Manrope'), fontSize: boundedInt(element.fontSize, 12, 72, 28), bold: element.bold ?? false, ...(element.italic !== undefined ? { italic: element.italic } : {}), ...(element.underline !== undefined ? { underline: element.underline } : {}), ...(element.strike !== undefined ? { strike: element.strike } : {}), ...(element.lineHeight !== undefined ? { lineHeight: element.lineHeight } : {}), align: element.align ?? 'left' };
       });
     }
     if (['content', 'closing'].includes(type)) {

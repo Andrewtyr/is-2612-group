@@ -1,9 +1,11 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700&family=Montserrat:wght@400;700&family=Noto+Sans:wght@400;700&family=Noto+Serif:wght@400;700&family=Open+Sans:wght@400;700&family=Oswald:wght@400;700&family=PT+Sans:wght@400;700&family=PT+Serif:wght@400;700&family=Roboto:wght@400;700&family=Ubuntu:wght@400;700&display=swap');
 .element-slide{position:relative;width:100%;aspect-ratio:16/9;background:linear-gradient(125deg,#006f37,#009247);overflow:hidden;container-type:inline-size;color:#fff}
 .element-slide.imported-element-slide{background:#172a1f}
 .imported-background{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 .slide-object{position:absolute;box-sizing:border-box;white-space:pre-wrap;overflow:hidden}
 .slide-object-text{line-height:1.18;overflow-wrap:anywhere}
 .slide-object-shape{border-radius:2px}
+.slide-shape-fill{position:absolute;inset:0;pointer-events:none}
 .slide-object-table,.slide-object-chart{padding:1cqw;border-radius:.7cqw;background:#ffffffed;color:#173044;box-shadow:0 .4cqw 1.8cqw #07182733}
 .slide-data-table{width:100%;height:100%;border-collapse:collapse;table-layout:fixed;font-size:1.55cqw;line-height:1.18}
 .slide-data-table th,.slide-data-table td{border:1px solid #aebdc9;padding:.35cqw .6cqw;overflow:hidden;text-overflow:ellipsis;overflow-wrap:anywhere;text-align:left}

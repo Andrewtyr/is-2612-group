@@ -142,3 +142,24 @@ body.editor-mode > header { display: none; }
   #editor-panel .editor-layout>.editor-center{min-height:0;overflow:hidden;justify-content:center}
   #editor-panel .canvas-panel{flex:0 0 auto}
 }
+
+/* Compact PowerPoint-style groups: font, paragraph and a visible shape palette. */
+#editor-panel .editor-toolbar .toolbar-font{width:385px;box-sizing:border-box;padding-inline:12px}
+#editor-panel .toolbar-font .ribbon-text-top,#editor-panel .toolbar-font .ribbon-text-bottom{gap:4px}
+#editor-panel .toolbar-font #ribbon-font{width:158px}
+#editor-panel .toolbar-font #ribbon-size{width:53px}
+#editor-panel .toolbar-font .ribbon-target{margin-top:1px;font-size:10px}
+#editor-panel .toolbar-font .ribbon-target select{width:180px;max-width:180px;min-height:25px}
+#editor-panel .toolbar-font #ribbon-case{width:77px;min-height:30px;padding:2px 3px;border:1px solid #d1ded3;border-radius:6px;background:#fff;color:#263d2e;font-size:10px}
+#editor-panel .toolbar-font .ribbon-color{gap:0}
+#editor-panel .toolbar-paragraph{width:213px;padding-inline:12px;align-items:stretch;justify-content:flex-start;gap:6px}
+#editor-panel .ribbon-paragraph-buttons{display:flex;flex-wrap:wrap;justify-content:flex-start;gap:4px;margin:0}
+#editor-panel .toolbar-paragraph .ribbon-line-spacing{font-size:10px}
+#editor-panel .toolbar-paragraph #ribbon-line-height{width:60px}
+#editor-panel .toolbar-shapes{display:flex;flex-direction:column;width:225px;padding-inline:10px}
+#editor-panel .ribbon-shape-gallery{display:grid;grid-template-columns:repeat(5,1fr);gap:3px;width:100%;margin:auto 0}
+#editor-panel .editor-toolbar .ribbon-shape-choice{min-height:25px;height:25px;padding:0;border:1px solid #d3ded5;border-radius:4px;background:#fff;color:#184d35;font-size:18px;line-height:1}
+#editor-panel .editor-toolbar .ribbon-shape-choice:hover{border-color:#168359;background:#e8f4ec}
+#editor-panel .editor-toolbar .toolbar-slide{width:302px;grid-template-columns:81px 119px 78px}
+#editor-panel .toolbar-order{width:210px;box-sizing:border-box;padding-inline:11px}
+#editor-panel .toolbar-order button{font-size:10px}
