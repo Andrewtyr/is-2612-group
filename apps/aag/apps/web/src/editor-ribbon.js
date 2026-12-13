@@ -23,7 +23,7 @@ function updateRibbonStyle(property, value) {
     current().textStyles ||= {};
     current().textStyles[ribbonTextKey] = { ...ribbonDefaults[ribbonTextKey], ...current().textStyles[ribbonTextKey], [property]: value };
   }
-  changed(); renderCanvas(); renderFields();
+  changed(); renderCanvas(); renderFields(); window.refreshEditorRibbon();
 }
 window.refreshEditorRibbon = () => {
   const slide = current();
@@ -37,7 +37,7 @@ window.refreshEditorRibbon = () => {
   $('ribbon-target').value = textElement ? 'element' : ribbonTextKey;
   const style = ribbonStyle();
   const disabled = !style;
-  for (const id of ['ribbon-font', 'ribbon-size', 'ribbon-bold', 'ribbon-italic', 'ribbon-underline', 'ribbon-align-left', 'ribbon-align-center', 'ribbon-align-right', 'ribbon-text-color']) $(id).disabled = disabled;
+  for (const id of ['ribbon-font', 'ribbon-size', 'ribbon-size-up', 'ribbon-size-down', 'ribbon-bold', 'ribbon-italic', 'ribbon-underline', 'ribbon-align-left', 'ribbon-align-center', 'ribbon-align-right', 'ribbon-text-color']) $(id).disabled = disabled;
   if (style) {
     ribbonFont.value = style.fontFamily || 'Manrope';
     $('ribbon-size').max = textElement ? '72' : '96';
@@ -81,6 +81,10 @@ $('ribbon-target').addEventListener('change', (event) => {
 });
 ribbonFont.addEventListener('change', () => updateRibbonStyle('fontFamily', ribbonFont.value));
 $('ribbon-size').addEventListener('change', (event) => { if (event.target.checkValidity() && event.target.value) updateRibbonStyle('fontSize', Number(event.target.value)); else window.refreshEditorRibbon(); });
+for (const [id, delta] of [['ribbon-size-up', 2], ['ribbon-size-down', -2]]) $(id).addEventListener('click', () => {
+  const maximum = ribbonTextElement() ? 72 : 96;
+  updateRibbonStyle('fontSize', Math.max(12, Math.min(maximum, (ribbonStyle()?.fontSize || 32) + delta)));
+});
 for (const [id, property] of [['ribbon-bold', 'bold'], ['ribbon-italic', 'italic'], ['ribbon-underline', 'underline']]) $(id).addEventListener('click', () => updateRibbonStyle(property, !ribbonStyle()?.[property]));
 for (const [id, align] of [['ribbon-align-left', 'left'], ['ribbon-align-center', 'center'], ['ribbon-align-right', 'right']]) $(id).addEventListener('click', () => updateRibbonStyle('align', align));
 $('ribbon-text-color').addEventListener('input', (event) => updateRibbonStyle('color', event.target.value));

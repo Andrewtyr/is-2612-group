@@ -69,3 +69,19 @@ test('less common words shrink as a popular word receives more answers', async (
   assert.ok(many[0].fontSize > few[0].fontSize);
   assert.ok(many[1].fontSize < few[1].fontSize);
 });
+
+test('tags occupy the full canvas without overlapping hitboxes', async () => {
+  const source = await readFile(new URL('../src/word-cloud.js', import.meta.url), 'utf8');
+  const context = { window: {} };
+  runInNewContext(source, context);
+  const words = Array.from({ length: 30 }, (_, index) => ({ text: `ответ${index}`, count: index === 0 ? 50 : index === 1 ? 20 : 1 }));
+  const placed = context.window.layoutWordCloud(words, { width: 1000, height: 520 });
+  assert.equal(placed.length, 30);
+  assert.ok(Math.max(...placed.map((word) => word.x)) - Math.min(...placed.map((word) => word.x)) > 500);
+  assert.ok(Math.max(...placed.map((word) => word.y)) - Math.min(...placed.map((word) => word.y)) > 260);
+  for (let first = 0; first < placed.length; first++) for (let second = first + 1; second < placed.length; second++) {
+    const a = placed[first], b = placed[second];
+    const separated = Math.abs(a.x - b.x) >= (a.w + b.w) / 2 || Math.abs(a.y - b.y) >= (a.h + b.h) / 2;
+    assert.ok(separated, `${a.text} and ${b.text} overlap`);
+  }
+});

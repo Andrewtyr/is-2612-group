@@ -88,6 +88,19 @@ test('every template respects the saved element size limits', async () => {
   }
 });
 
+test('layout gallery includes the nine standard editable layouts', async () => {
+  const { createTemplateSlide, templates } = await tools();
+  const standard = ['title', 'title-content', 'section', 'two-objects', 'comparison', 'title-only', 'blank', 'object-caption', 'image-caption'];
+  assert.deepEqual(Array.from(templates.slice(0, 9), ([id]) => id), standard);
+  for (const id of standard) {
+    const slide = createTemplateSlide(id, 'ocean');
+    assert.equal(slide.design, 'ocean');
+    assert.ok(slide.title);
+    assert.ok(slide.elements.every((item) => item.x >= 0 && item.y >= 0 && item.x + item.w <= 100 && item.y + item.h <= 100), id);
+  }
+  assert.equal(createTemplateSlide('blank').elements.length, 0);
+});
+
 test('moving a slide to a new position preserves its content', async () => {
   const { reorderSlide } = await tools();
   const slides = [{ title: 'A' }, { title: 'B' }, { title: 'C' }];

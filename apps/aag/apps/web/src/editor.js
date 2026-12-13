@@ -459,7 +459,6 @@ function render() {
   $('inspector-kind').textContent = question ? ({ quiz: 'ОДИН ОТВЕТ', 'multi-quiz': 'НЕСКОЛЬКО ОТВЕТОВ', poll: 'ОПРОС', scale: 'ШКАЛА', text: 'СВОБОДНЫЙ ОТВЕТ', 'word-cloud': 'ОБЛАКО ТЕГОВ' }[current().type]) : 'СЛАЙД';
   $('current-slide-label').textContent = `Слайд ${selected + 1} из ${material.slides.length}`;
   $('canvas-aspect-label').textContent = material.aspectRatio || '16:9';
-  $('slide-layout').disabled = !['cover', 'content', 'closing'].includes(current().type); if (!$('slide-layout').disabled) $('slide-layout').value = current().type;
   $('move-up').disabled = selected === 0; $('move-down').disabled = selected === material.slides.length - 1;
   $('delete-slide').disabled = material.slides.length === 1; $('duplicate-slide').disabled = material.slides.length >= 150;
   for (const id of ['add-text', 'add-shape', 'add-table', 'add-chart']) $(id).disabled = isQuestion(current());
@@ -538,24 +537,36 @@ document.addEventListener('keydown', (event) => {
 });
 for (const id of ['material-title', 'material-audience', 'material-description']) $(id).addEventListener('input', (event) => { material[{ 'material-title': 'title', 'material-audience': 'audience', 'material-description': 'description' }[id]] = event.target.value; changed(); });
 $('aspect-ratio').addEventListener('change', (event) => { material.aspectRatio = event.target.value; changed(); render(); });
-$('slide-layout').addEventListener('change', (event) => { try { material.slides[selected] = window.editorSlideTools.setSlideLayout(current(), event.target.value); changed(); render(); } catch (issue) { message(issue.message); } });
 $('presentation-tab').addEventListener('click', () => setTab('presentation'));
 $('interactive-tab').addEventListener('click', () => setTab('interactive'));
 $('insert-tab').addEventListener('click', () => setTab('insert'));
 $('design-tab').addEventListener('click', () => setTab('design'));
 document.querySelectorAll('[data-add="content"]').forEach((button) => button.addEventListener('click', () => { if (material.slides.length >= 150) return; material.slides.splice(selected + 1, 0, { type: 'content', title: 'Новый слайд', bullets: [], design: current().design || 'academy' }); selected++; selectedElement = -1; activeTab = 'presentation'; changed(); render(); }));
-for (const [id, label] of window.editorSlideTools.templates) $('template-choice').append(new Option(label, id));
-$('add-template-slide').addEventListener('click', () => {
-  if (material.slides.length >= 150) return message('Достигнут предел: 150 слайдов.');
-  const slide = window.editorSlideTools.createTemplateSlide($('template-choice').value, current().design || 'academy');
-  material.slides.splice(selected + 1, 0, slide);
-  selected++; selectedElement = -1; activeTab = 'presentation'; changed(); render();
+for (const [id, label] of window.editorSlideTools.templates) {
+  const button = document.createElement('button'); button.type = 'button'; button.className = 'layout-choice'; button.dataset.layout = id;
+  const thumbnail = document.createElement('span'); thumbnail.className = `layout-thumbnail layout-${id}`; thumbnail.setAttribute('aria-hidden', 'true');
+  for (let index = 0; index < 3; index++) thumbnail.append(document.createElement('i'));
+  const name = document.createElement('span'); name.textContent = label; button.append(thumbnail, name);
+  button.addEventListener('click', () => addTemplateSlide(id)); $('layout-gallery').append(button);
+}
+document.querySelector('.layout-picker').addEventListener('toggle', (event) => {
+  if (!event.target.open) return;
+  const bounds = event.target.querySelector('summary').getBoundingClientRect();
+  const gallery = $('layout-gallery');
+  gallery.style.top = `${Math.min(bounds.bottom + 5, window.innerHeight - Math.min(480, window.innerHeight * .7))}px`;
+  gallery.style.left = `${Math.max(8, Math.min(bounds.left, window.innerWidth - Math.min(490, window.innerWidth - 16)))}px`;
 });
+function addTemplateSlide(id) {
+  if (material.slides.length >= 150) return message('Достигнут предел: 150 слайдов.');
+  const slide = window.editorSlideTools.createTemplateSlide(id, current().design || 'academy');
+  material.slides.splice(selected + 1, 0, slide);
+  selected++; selectedElement = -1; activeTab = 'presentation'; document.querySelector('.layout-picker').open = false; changed(); render();
+}
 function makeQuestion(type) {
   const common = { type, title: 'Новый вопрос', design: current().design || 'academy', timeSeconds: 30, showStatistics: ['poll', 'multi-quiz'].includes(type), showPoints: ['quiz', 'multi-quiz', 'text'].includes(type) };
   return type === 'quiz' ? { ...common, options: ['Вариант 1', 'Вариант 2'], correctIndex: 0, points: 100, speedBonusPercent: 0 } : type === 'multi-quiz' ? { ...common, options: ['Вариант 1', 'Вариант 2', 'Вариант 3'], correctIndices: [0, 2], points: 100, speedBonusPercent: 0 } : type === 'poll' ? { ...common, options: ['Да', 'Нет'] } : type === 'scale' ? { ...common, maxValue: 5 } : type === 'word-cloud' ? { ...common, title: 'Какие слова приходят вам на ум?', timeSeconds: 45 } : { ...common, points: 0 };
 }
-$('add-question').addEventListener('click', () => { if (material.slides.length >= 150) return message('В материале может быть не более 150 слайдов.'); const result = window.editorSlideTools.insertQuestion(material.slides, selected, lastPresentationSlide, makeQuestion($('question-type').value)); material.slides = result.slides; selected = result.index; selectedElement = -1; activeTab = 'interactive'; changed(); render(); });
+document.querySelectorAll('[data-question-kind]').forEach((button) => button.addEventListener('click', () => { if (material.slides.length >= 150) return message('В материале может быть не более 150 слайдов.'); const result = window.editorSlideTools.insertQuestion(material.slides, selected, lastPresentationSlide, makeQuestion(button.dataset.questionKind)); material.slides = result.slides; selected = result.index; selectedElement = -1; activeTab = 'interactive'; changed(); render(); }));
 function ensureElements() {
   const slide = current();
   if (slide.elements) return slide.elements;

@@ -5,8 +5,10 @@ window.editorSlideTools = {
   ],
   designInk(design) { return ['paper', 'minimal'].includes(design) ? '#163247' : '#ffffff'; },
   templates: [
-    ['title', 'Титульный'], ['section', 'Раздел'], ['two-columns', 'Две колонки'],
-    ['quote', 'Цитата'], ['image-caption', 'Фото и подпись'], ['summary', 'Итоги'],
+    ['title', 'Титульный слайд'], ['title-content', 'Заголовок и объект'], ['section', 'Заголовок раздела'],
+    ['two-objects', 'Два объекта'], ['comparison', 'Сравнение'], ['title-only', 'Только заголовок'],
+    ['blank', 'Пустой слайд'], ['object-caption', 'Объект с подписью'], ['image-caption', 'Рисунок с подписью'],
+    ['two-columns', 'Две колонки'], ['quote', 'Цитата'], ['summary', 'Итоги'],
   ],
   createTemplateSlide(template, design = 'academy') {
     const text = (value, x, y, w, h, fontSize = 32, bold = false, color, align = 'left') => ({
@@ -15,7 +17,13 @@ window.editorSlideTools = {
     const shape = (x, y, w, h, color = '#bf9f62') => ({ id: crypto.randomUUID(), type: 'shape', shape: 'rectangle', x, y, w, h, color });
     const templates = {
       title: { type: 'cover', title: 'Название презентации', elements: [text('НАЗВАНИЕ ПРЕЗЕНТАЦИИ', 10, 28, 80, 20, 54, true), text('Подзаголовок и имя автора', 10, 55, 75, 12, 27), shape(10, 74, 25, 5)] },
+      'title-content': { type: 'content', title: 'Заголовок и объект', bullets: [], elements: [text('Заголовок слайда', 8, 8, 84, 15, 42, true), shape(9, 29, 82, 57, '#8a9eaf'), text('Разместите здесь текст, изображение или другой объект', 16, 49, 68, 18, 24, false, '#ffffff', 'center')] },
       section: { type: 'content', title: 'Новый раздел', bullets: [], elements: [text('01', 10, 15, 16, 20, 64, true), shape(10, 40, 14, 5), text('Новый раздел', 10, 49, 78, 20, 54, true)] },
+      'two-objects': { type: 'content', title: 'Два объекта', bullets: [], elements: [text('Заголовок слайда', 8, 8, 84, 15, 42, true), shape(8, 31, 39, 53, '#8a9eaf'), shape(53, 31, 39, 53, '#8a9eaf')] },
+      comparison: { type: 'content', title: 'Сравнение', bullets: [], elements: [text('Заголовок сравнения', 8, 8, 84, 15, 42, true), text('Первый вариант', 8, 28, 39, 10, 26, true), text('Второй вариант', 53, 28, 39, 10, 26, true), shape(8, 42, 39, 42, '#8a9eaf'), shape(53, 42, 39, 42, '#8a9eaf')] },
+      'title-only': { type: 'content', title: 'Заголовок слайда', bullets: [], elements: [text('Заголовок слайда', 8, 8, 84, 15, 42, true)] },
+      blank: { type: 'content', title: 'Пустой слайд', bullets: [], elements: [] },
+      'object-caption': { type: 'content', title: 'Объект с подписью', bullets: [], elements: [text('Заголовок слайда', 8, 8, 84, 15, 42, true), shape(8, 29, 57, 55, '#8a9eaf'), text('Подпись к объекту', 70, 43, 22, 30, 25)] },
       'two-columns': { type: 'content', title: 'Две колонки', bullets: [], elements: [text('Заголовок слайда', 8, 8, 84, 15, 42, true), shape(48, 30, 5, 53), text('Первая мысль\nДобавьте текст', 8, 32, 37, 44, 28), text('Вторая мысль\nДобавьте текст', 55, 32, 37, 44, 28)] },
       quote: { type: 'content', title: 'Цитата', bullets: [], elements: [text('«', 9, 15, 16, 22, 72, true), text('Главная мысль, которую важно запомнить', 17, 30, 70, 38, 43, true), text('Автор или источник', 17, 76, 65, 10, 22)] },
       'image-caption': { type: 'content', title: 'Фото и подпись', bullets: [], elements: [text('Заголовок слайда', 8, 7, 84, 15, 42, true), shape(8, 28, 48, 57, '#8a9eaf'), text('Добавьте изображение поверх этого блока', 12, 48, 40, 18, 22, false, '#ffffff', 'center'), text('Подпись к изображению\nКлючевой факт', 62, 38, 30, 38, 26)] },
