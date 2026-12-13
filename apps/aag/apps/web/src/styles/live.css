@@ -9,3 +9,21 @@
 .display-choice{display:flex;gap:18px;border:1px solid #bed5c4;border-radius:10px;padding:12px}.display-choice legend{font-size:11px;font-weight:800}.display-choice label{display:flex;align-items:center;gap:6px;font-size:13px}.display-choice input{width:17px;height:17px}.statistics-summary-row{margin:5px 0!important;padding:5px 9px;background:#f0f7f1;border-radius:7px;font-size:12px!important;color:#31523b!important}
 .host-statistics-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;align-items:center;margin:10px 0;font-size:13px}.host-statistics-row strong{white-space:nowrap}.host-statistics-track{grid-column:1/-1;height:9px;border-radius:99px;background:#e3eee6;overflow:hidden}.host-statistics-track span{display:block;height:100%;border-radius:99px}
 .slide-heading{flex-wrap:wrap;align-items:center}#session-elapsed{font-variant-numeric:tabular-nums;color:#315d3d}
+#host-panel.presenter-mode{position:fixed;inset:0;z-index:100;box-sizing:border-box;display:flex;flex-direction:column;gap:12px;width:100%;height:100dvh;padding:14px 18px;background:#e8eee9;overflow:hidden}
+#host-panel.presenter-mode .heading{flex:0 0 auto;min-height:56px;margin:0;gap:16px}
+#host-panel.presenter-mode .heading h1{font-size:clamp(18px,2vw,27px);margin:0}
+#host-panel.presenter-mode .heading small{display:none}
+#host-panel.presenter-mode .heading p{margin:2px 0;font-size:11px}
+#host-panel.presenter-mode .heading-actions{align-items:center}
+#host-panel.presenter-mode .heading-actions>:is(#report-link,#joins-button,#rank-button,#end-button){display:none}
+#host-panel.presenter-mode .host-grid{flex:1 1 auto;grid-template-columns:minmax(0,2fr) minmax(270px,1fr);align-items:stretch;min-height:0;gap:14px}
+#host-panel.presenter-mode .host-grid>.panel{display:flex;flex-direction:column;min-width:0;min-height:0;padding:14px;overflow:auto}
+#host-panel.presenter-mode .host-grid>.panel .stage{flex:1 1 auto;min-height:180px;margin:8px 0;overflow:hidden}
+#host-panel.presenter-mode .host-grid>.panel .controls{flex:0 0 auto;margin-top:8px}
+#host-panel.presenter-mode .presenter-side{display:block;min-height:0;overflow:auto}
+#host-panel.presenter-mode .presenter-side>.panel:not(.presenter-preview){display:none}
+#host-panel.presenter-mode .presenter-preview{height:100%;min-height:0;overflow:auto}
+#host-panel.presenter-mode .next-stage{aspect-ratio:16/9;min-height:120px!important}
+#host-panel.presenter-mode #presenter-notes{font-size:clamp(13px,1.3vw,19px);line-height:1.55}
+#host-panel.presenter-mode #session-elapsed{font-size:17px}
+@media(max-width:850px){#host-panel.presenter-mode{overflow:auto}#host-panel.presenter-mode .host-grid{display:block;height:auto;overflow:auto}#host-panel.presenter-mode .presenter-side{margin-top:12px}#host-panel.presenter-mode .presenter-preview{height:auto}}

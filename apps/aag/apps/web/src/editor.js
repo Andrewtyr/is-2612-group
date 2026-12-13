@@ -476,7 +476,24 @@ function render() {
   $('question-overview').replaceChildren(question ? node('h2', current().title) : node('p', 'В этом материале пока нет вопросов.'));
   for (const id of ['question-add-text', 'question-add-shape', 'question-add-image', 'question-add-video', 'question-add-video-link']) $(id).disabled = !question;
   window.refreshEditorRibbon?.();
+  requestAnimationFrame(fitEditorCanvas);
 }
+function fitEditorCanvas() {
+  if (!document.body.classList.contains('editor-mode') || window.innerWidth <= 900) return;
+  const center = document.querySelector('#editor-panel .editor-center');
+  const panel = center?.querySelector('.canvas-panel');
+  const footer = center?.querySelector('.studio-canvas-footer');
+  if (!center || !panel || !footer) return;
+  const style = getComputedStyle(center);
+  const width = center.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+  const height = center.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom) - footer.offsetHeight - 8;
+  if (width <= 0 || height <= 0) return;
+  const fitted = window.editorSlideTools.fitSlideWidth(width, height, material.aspectRatio);
+  panel.style.width = `${fitted}px`;
+  footer.style.width = `${fitted}px`;
+}
+window.addEventListener('resize', fitEditorCanvas);
+new ResizeObserver(() => requestAnimationFrame(fitEditorCanvas)).observe(document.querySelector('#editor-panel .editor-center'));
 function startEditing() { $('login-panel').hidden = true; $('editor-panel').hidden = false; document.body.classList.add('editor-mode'); $('material-title').value = material.title; $('material-audience').value = material.audience || ''; $('material-description').value = material.description || ''; $('aspect-ratio').value = material.aspectRatio || '16:9'; $('page-heading').textContent = material.title; $('save-status').textContent = materialId ? `Сохранено · версия ${material.version}` : 'Новый материал'; lastSnapshot = JSON.stringify(material); render(); }
 async function load() {
   if (materialId) material = (await api(`/aag/api/materials/${materialId}`)).material;

@@ -127,3 +127,18 @@ body.editor-mode > header { display: none; }
 #editor-panel .editor-toolbar .toolbar-order{width:260px;box-sizing:content-box}
 #editor-panel .toolbar-order .ribbon-select select{max-width:150px}
 #editor-panel .toolbar-slide .layout-picker{display:block;margin:0;padding:0;border:0;background:transparent}
+
+@media (min-width:901px){
+  body.editor-mode{height:100dvh;overflow:hidden}
+  body.editor-mode main{height:100dvh;padding:0;overflow:hidden}
+  body.editor-mode #editor-panel{display:flex;flex-direction:column;height:100dvh;min-height:0}
+  #editor-panel>.page-title,#editor-panel>.editor-tabs,#editor-panel>.material-settings{flex:0 0 auto}
+  #editor-panel #presentation-pane{display:flex;flex:1 1 auto;flex-direction:column;min-height:0;overflow:hidden}
+  #editor-panel .editor-toolbar{flex:0 0 auto}
+  #editor-panel .editor-layout{flex:1 1 auto;min-height:0;height:auto;overflow:hidden}
+  #editor-panel .editor-layout>.slide-list,#editor-panel .editor-layout>.slide-fields{min-height:0;max-height:none;overflow-y:auto;overscroll-behavior:contain}
+  #editor-panel .editor-layout>.slide-list{overflow-x:hidden}
+  #editor-panel .slide-list input[type="file"]{display:block;width:100%;min-width:0}
+  #editor-panel .editor-layout>.editor-center{min-height:0;overflow:hidden;justify-content:center}
+  #editor-panel .canvas-panel{flex:0 0 auto}
+}

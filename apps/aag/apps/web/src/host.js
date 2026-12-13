@@ -168,6 +168,32 @@ $('start-button').addEventListener('click', async () => {
 });
 $('previous').addEventListener('click', () => act(`/aag/api/live/${eventId}/slide`, { index: state.event.slideIndex - 1 }));
 $('next').addEventListener('click', () => act(`/aag/api/live/${eventId}/slide`, { index: state.event.slideIndex + 1 }));
+const presenterPanel = $('host-panel');
+const presenterButton = $('presenter-mode-button');
+function setPresenterMode(active) {
+  presenterPanel.classList.toggle('presenter-mode', active);
+  presenterButton.setAttribute('aria-pressed', String(active));
+  presenterButton.textContent = active ? 'Закрыть режим докладчика' : 'Режим докладчика';
+}
+presenterButton.addEventListener('click', async () => {
+  if (presenterPanel.classList.contains('presenter-mode')) {
+    if (document.fullscreenElement === presenterPanel) await document.exitFullscreen();
+    setPresenterMode(false);
+    return;
+  }
+  setPresenterMode(true);
+  try { await presenterPanel.requestFullscreen(); }
+  catch { message('Браузер не открыл полный экран. Режим докладчика работает в этом окне.'); }
+});
+document.addEventListener('fullscreenchange', () => {
+  if (!document.fullscreenElement && presenterPanel.classList.contains('presenter-mode')) setPresenterMode(false);
+});
+document.addEventListener('keydown', (event) => {
+  if (!presenterPanel.classList.contains('presenter-mode') || event.target.closest('input,textarea,select,[contenteditable="true"]')) return;
+  if (['ArrowRight', 'PageDown'].includes(event.key)) { event.preventDefault(); if (!$('next').disabled) $('next').click(); }
+  else if (['ArrowLeft', 'PageUp'].includes(event.key)) { event.preventDefault(); if (!$('previous').disabled) $('previous').click(); }
+  else if (event.key === 'Escape' && document.fullscreenElement !== presenterPanel) setPresenterMode(false);
+});
 $('open-question').addEventListener('click', () => act(`/aag/api/live/${eventId}/open`));
 $('close-question').addEventListener('click', () => act(`/aag/api/live/${eventId}/close`));
 $('toggle-statistics').addEventListener('click', () => act(`/aag/api/live/${eventId}/statistics`, { show: !state.statisticsVisible }));

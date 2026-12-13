@@ -88,6 +88,25 @@ test('every template respects the saved element size limits', async () => {
   }
 });
 
+test('all ready-made layouts omit decorative shapes and keep content inside the canvas', async () => {
+  const { createTemplateSlide, templates } = await tools();
+  for (const [id] of templates) {
+    const slide = createTemplateSlide(id);
+    assert.ok(slide.elements.every((item) => item.type !== 'shape'), `${id} has a decorative shape`);
+    assert.ok(slide.elements.every((item) => item.x >= 0 && item.y >= 0 && item.x + item.w <= 100 && item.y + item.h <= 100), id);
+  }
+});
+
+test('editor fits wide and classic slides within available width and height', async () => {
+  const { fitSlideWidth } = await tools();
+  const wide = fitSlideWidth(1300, 500, '16:9');
+  const classic = fitSlideWidth(1300, 500, '4:3');
+  assert.ok(wide <= 1300 && wide / (16 / 9) <= 500);
+  assert.ok(classic <= 1300 && classic / (4 / 3) <= 500);
+  assert.ok(wide > classic);
+  assert.equal(fitSlideWidth(0, 500), 0);
+});
+
 test('layout gallery includes the nine standard editable layouts', async () => {
   const { createTemplateSlide, templates } = await tools();
   const standard = ['title', 'title-content', 'section', 'two-objects', 'comparison', 'title-only', 'blank', 'object-caption', 'image-caption'];
@@ -127,6 +146,13 @@ test('old overlapping layouts are repaired without changing written text', async
   assert.equal(repairLegacyTemplateSlide(slide), false);
   const custom = { type: 'content', elements: [{ type: 'shape', x: 48, y: 30, w: 5, h: 53 }] };
   assert.equal(repairLegacyTemplateSlide(custom), false);
+  const summary = { type: 'closing', elements: [
+    { type: 'text', x: 8, y: 9, w: 84, h: 16, text: 'Мои итоги' },
+    { type: 'text', x: 11, y: 34, w: 78, h: 45, text: 'Мои выводы' },
+    { type: 'shape', x: 8, y: 83, w: 24, h: 5 },
+  ] };
+  assert.equal(repairLegacyTemplateSlide(summary), true);
+  assert.deepEqual(summary.elements.map((item) => item.text), ['Мои итоги', 'Мои выводы']);
 });
 
 test('moving a slide to a new position preserves its content', async () => {

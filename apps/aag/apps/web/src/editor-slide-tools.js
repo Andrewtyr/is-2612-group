@@ -4,6 +4,11 @@ window.editorSlideTools = {
     ['ocean', 'Океан'], ['sunset', 'Закат'], ['forest', 'Лес'], ['minimal', 'Минимализм'],
   ],
   designInk(design) { return ['paper', 'minimal'].includes(design) ? '#163247' : '#ffffff'; },
+  fitSlideWidth(width, height, aspectRatio = '16:9') {
+    if (width <= 0 || height <= 0) return 0;
+    const ratio = aspectRatio === '4:3' ? 4 / 3 : 16 / 9;
+    return Math.max(1, Math.min(1200, width, height * ratio));
+  },
   templates: [
     ['title', 'Титульный слайд'], ['title-content', 'Заголовок и объект'], ['section', 'Заголовок раздела'],
     ['two-objects', 'Два объекта'], ['comparison', 'Сравнение'], ['title-only', 'Только заголовок'],
@@ -14,11 +19,10 @@ window.editorSlideTools = {
     const text = (value, x, y, w, h, fontSize = 32, bold = false, color, align = 'left') => ({
       id: crypto.randomUUID(), type: 'text', text: value, x, y, w, h, fontFamily: 'Manrope', fontSize, bold, color: color || window.editorSlideTools.designInk(design), align,
     });
-    const shape = (x, y, w, h, color = '#bf9f62') => ({ id: crypto.randomUUID(), type: 'shape', shape: 'rectangle', x, y, w, h, color });
     const templates = {
-      title: { type: 'cover', title: 'Название презентации', elements: [text('НАЗВАНИЕ ПРЕЗЕНТАЦИИ', 10, 28, 80, 20, 54, true), text('Подзаголовок и имя автора', 10, 55, 75, 12, 27), shape(10, 74, 25, 5)] },
+      title: { type: 'cover', title: 'Название презентации', elements: [text('НАЗВАНИЕ ПРЕЗЕНТАЦИИ', 10, 28, 80, 20, 54, true), text('Подзаголовок и имя автора', 10, 55, 75, 12, 27)] },
       'title-content': { type: 'content', title: 'Заголовок и объект', bullets: [], elements: [text('Заголовок слайда', 9, 9, 82, 13, 42, true), text('Нажмите здесь и добавьте текст или объект', 10, 34, 80, 46, 28)] },
-      section: { type: 'content', title: 'Новый раздел', bullets: [], elements: [text('01', 10, 15, 16, 20, 64, true), shape(10, 40, 14, 5), text('Новый раздел', 10, 49, 78, 20, 54, true)] },
+      section: { type: 'content', title: 'Новый раздел', bullets: [], elements: [text('01', 10, 15, 16, 20, 64, true), text('Новый раздел', 10, 49, 78, 20, 54, true)] },
       'two-objects': { type: 'content', title: 'Два объекта', bullets: [], elements: [text('Заголовок слайда', 9, 9, 82, 13, 42, true), text('Первый объект или текст', 9, 33, 38, 45, 28), text('Второй объект или текст', 53, 33, 38, 45, 28)] },
       comparison: { type: 'content', title: 'Сравнение', bullets: [], elements: [text('Заголовок сравнения', 9, 9, 82, 13, 42, true), text('Первый вариант', 9, 31, 38, 9, 26, true), text('Второй вариант', 53, 31, 38, 9, 26, true), text('Аргументы первого варианта', 9, 45, 38, 36, 25), text('Аргументы второго варианта', 53, 45, 38, 36, 25)] },
       'title-only': { type: 'content', title: 'Заголовок слайда', bullets: [], elements: [text('Заголовок слайда', 8, 8, 84, 15, 42, true)] },
@@ -27,15 +31,29 @@ window.editorSlideTools = {
       'two-columns': { type: 'content', title: 'Две колонки', bullets: [], elements: [text('Заголовок слайда', 9, 9, 82, 13, 42, true), text('Первая мысль\nДобавьте текст', 9, 34, 38, 44, 28), text('Вторая мысль\nДобавьте текст', 53, 34, 38, 44, 28)] },
       quote: { type: 'content', title: 'Цитата', bullets: [], elements: [text('«', 9, 19, 9, 10, 60, true), text('Главная мысль, которую важно запомнить', 17, 34, 70, 32, 40, true), text('Автор или источник', 17, 76, 65, 10, 22)] },
       'image-caption': { type: 'content', title: 'Фото и подпись', bullets: [], elements: [text('Заголовок слайда', 9, 9, 82, 13, 42, true), text('Место для изображения', 9, 35, 47, 43, 28), text('Подпись к изображению\nКлючевой факт', 62, 39, 29, 34, 26)] },
-      summary: { type: 'closing', title: 'Итоги', bullets: [], elements: [text('Главное за сегодня', 8, 9, 84, 16, 45, true), text('1. Первый вывод\n2. Второй вывод\n3. Что делать дальше', 11, 34, 78, 45, 28), shape(8, 83, 24, 5)] },
+      summary: { type: 'closing', title: 'Итоги', bullets: [], elements: [text('Главное за сегодня', 8, 9, 84, 16, 45, true), text('1. Первый вывод\n2. Второй вывод\n3. Что делать дальше', 11, 34, 78, 45, 28)] },
     };
     if (!templates[template]) throw new Error('Неизвестный макет слайда.');
     return { ...templates[template], design };
   },
   repairLegacyTemplateSlide(slide) {
     const elements = slide.elements;
-    if (!Array.isArray(elements) || slide.type !== 'content') return false;
+    if (!Array.isArray(elements)) return false;
     const find = (type, x, y, w, h) => elements.find((item) => item.type === type && item.x === x && item.y === y && item.w === w && item.h === h);
+    const decorative = [
+      [slide.type === 'cover', [10, 74, 25, 5], [[10, 28, 80, 20], [10, 55, 75, 12]]],
+      [slide.type === 'content', [10, 40, 14, 5], [[10, 15, 16, 20], [10, 49, 78, 20]]],
+      [slide.type === 'closing', [8, 83, 24, 5], [[8, 9, 84, 16], [11, 34, 78, 45]]],
+    ];
+    for (const [validType, geometry, texts] of decorative) {
+      if (!validType) continue;
+      const accent = find('shape', ...geometry);
+      if (accent && texts.every((position) => find('text', ...position))) {
+        slide.elements = elements.filter((item) => item !== accent);
+        return true;
+      }
+    }
+    if (slide.type !== 'content') return false;
     const divider = find('shape', 48, 30, 5, 53);
     const left = find('text', 8, 32, 37, 44);
     const right = find('text', 55, 32, 37, 44);
