@@ -96,6 +96,8 @@ window.renderSlideElements = function renderSlideElements(slide, { editable = fa
         const frame = document.createElement('iframe'); frame.src = url.toString(); frame.title = 'Видео слайда'; frame.allow = 'autoplay; fullscreen; encrypted-media; picture-in-picture'; frame.allowFullscreen = true; frame.referrerPolicy = 'strict-origin-when-cross-origin'; frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-presentation'); object.append(frame);
       }
     } else {
+      const textContent = document.createElement('div');
+      textContent.className = 'slide-object-text-content';
       if (element.runs?.length) {
         for (const run of element.runs) {
           const span = document.createElement('span');
@@ -106,9 +108,10 @@ window.renderSlideElements = function renderSlideElements(slide, { editable = fa
           if (run.color) span.style.color = run.color;
           if (run.fontSize) span.style.fontSize = `${run.fontSize / 16}cqw`;
           if (run.fontFamily) span.style.fontFamily = `"${run.fontFamily}", ${fontFallback(run.fontFamily)}`;
-          object.append(span);
+          textContent.append(span);
         }
-      } else object.textContent = element.text;
+      } else textContent.textContent = element.text;
+      object.append(textContent);
       object.style.color = element.color;
       object.style.fontSize = `${element.fontSize / 16}cqw`;
       object.style.fontFamily = `"${element.fontFamily || 'Manrope'}", ${fontFallback(element.fontFamily)}`;
@@ -122,8 +125,33 @@ window.renderSlideElements = function renderSlideElements(slide, { editable = fa
       object.tabIndex = 0;
       object.setAttribute('aria-label', `Элемент ${index + 1}: ${element.type === 'text' ? element.text : element.type === 'image' ? 'изображение' : element.type === 'video' ? 'видео' : element.type === 'table' ? 'таблица' : element.type === 'chart' ? 'диаграмма' : 'фигура'}`);
       object.addEventListener('click', (event) => { if (event.detail === 0) onSelect(index, event); });
+      if (element.type === 'text') {
+        const content = object.querySelector('.slide-object-text-content');
+        content.title = 'Нажмите, чтобы изменить текст';
+        content.setAttribute('aria-label', 'Текст слайда: нажмите для редактирования');
+        content.addEventListener('pointerdown', (event) => { if (!event.altKey) content.contentEditable = 'true'; });
+        content.addEventListener('click', () => { content.contentEditable = 'true'; content.focus(); });
+        content.addEventListener('keydown', (event) => {
+          if (event.key === 'Escape') { event.preventDefault(); content.textContent = element.text; content.blur(); }
+          else if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) { event.preventDefault(); content.blur(); }
+        });
+        content.addEventListener('blur', () => {
+          if (content.contentEditable !== 'true') return;
+          content.contentEditable = 'false';
+          const value = (content.innerText ?? content.textContent).replace(/\r/g, '').trim();
+          if (value.length > 1000) { content.textContent = element.text; return; }
+          if (value !== element.text) {
+            if (element.runs?.length && window.aagRichText) { window.aagRichText.replace(element, value); if (!element.runs.length) delete element.runs; }
+            else { element.text = value; delete element.runs; }
+            onChange();
+          }
+        });
+        const drag = document.createElement('span'); drag.className = 'slide-object-drag-handle'; drag.dataset.drag = 'true'; drag.title = 'Переместить текст'; drag.setAttribute('aria-label', 'Переместить текст'); object.append(drag);
+      }
       for (const corner of ['nw', 'ne', 'sw', 'se']) { const handle = document.createElement('span'); handle.className = `resize-handle resize-${corner}`; handle.dataset.corner = corner; handle.setAttribute('aria-label', 'Изменить размер'); object.append(handle); }
       object.addEventListener('pointerdown', (event) => {
+        if (element.type === 'text' && event.target.closest?.('.slide-object-text-content') && !event.altKey) { onSelect(index, event); return; }
+        if (element.type === 'text') object.querySelector('.slide-object-text-content').blur();
         event.preventDefault(); object.focus({ preventScroll: true });
         const activeIndexes = onSelect(index, event) || [index];
         const corner = event.target.dataset?.corner;
@@ -166,7 +194,7 @@ window.renderSlideElements = function renderSlideElements(slide, { editable = fa
         object.addEventListener('pointerup', finish);
         object.addEventListener('pointercancel', finish);
       });
-      object.addEventListener('keydown', (event) => { const delta = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key]; if (!delta) return; event.preventDefault(); element.x = Math.max(0, Math.min(100 - element.w, element.x + delta[0] * (event.shiftKey ? 5 : 1))); element.y = Math.max(0, Math.min(100 - element.h, element.y + delta[1] * (event.shiftKey ? 5 : 1))); position(); onChange(); });
+      object.addEventListener('keydown', (event) => { if (event.target !== object) return; const delta = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key]; if (!delta) return; event.preventDefault(); element.x = Math.max(0, Math.min(100 - element.w, element.x + delta[0] * (event.shiftKey ? 5 : 1))); element.y = Math.max(0, Math.min(100 - element.h, element.y + delta[1] * (event.shiftKey ? 5 : 1))); position(); onChange(); });
     }
     surface.append(object);
   });

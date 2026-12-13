@@ -82,15 +82,15 @@ function editableCanvasText(element, slide, key, index = -1) {
   element.addEventListener('click', () => { ribbonTextKey = key === 'eyebrow' ? 'title' : key; selectedElement = -1; selectedElements = []; window.refreshEditorRibbon?.(); });
   if (!isQuestion(slide)) return element;
   const label = index >= 0 ? `Вариант ${index + 1}` : key === 'title' ? 'Вопрос' : key === 'eyebrow' ? 'Метка' : 'Текст слайда';
-  element.title = 'Дважды нажмите, чтобы изменить текст';
-  element.setAttribute('aria-label', `${label}: дважды нажмите для редактирования`);
+  element.title = 'Нажмите, чтобы изменить текст';
+  element.setAttribute('aria-label', `${label}: нажмите для редактирования`);
+  element.addEventListener('pointerdown', () => { element.contentEditable = 'true'; });
   if (key === 'body' && !slide.body) {
     element.classList.add('canvas-body-placeholder');
     element.title = 'Нажмите, чтобы добавить текст';
     element.setAttribute('aria-label', 'Добавить текст на слайд');
-    element.addEventListener('click', () => { element.contentEditable = 'true'; element.focus(); });
   }
-  element.addEventListener('dblclick', () => { element.contentEditable = 'true'; element.focus(); });
+  element.addEventListener('click', () => { element.contentEditable = 'true'; element.focus(); });
   element.addEventListener('keydown', (event) => {
     if (element.contentEditable !== 'true') return;
     if (event.key === 'Escape') { element.textContent = index >= 0 ? slide.options[index] : slide[key] || ''; element.blur(); }
@@ -129,7 +129,7 @@ function renderCanvas() {
         $('align-objects').disabled = selectedElements.length < 2; renderFields(); window.refreshEditorRibbon?.();
         return selectedElements;
       },
-      onChange: () => { changed(); renderFields(); },
+      onChange: () => { changed(); renderList(); renderFields(); },
     }));
     return;
   }
@@ -158,7 +158,7 @@ function renderCanvas() {
   }
   if (side.childElementCount) box.append(side);
   if (isQuestion(slide) && slide.elements?.some((element) => ['text', 'shape'].includes(element.type))) {
-    box.append(window.renderQuestionOverlay(slide, { editable: true, aspectRatio: material.aspectRatio, selectedIndex: selectedElement, onSelect: (index) => { selectedElement = index; box.querySelectorAll('.slide-object').forEach((item) => item.classList.remove('selected')); const overlayIndex = slide.elements.slice(0, index + 1).filter((element) => ['text', 'shape'].includes(element.type)).length - 1; box.querySelectorAll('.question-slide-overlay .slide-object')[overlayIndex]?.classList.add('selected'); renderFields(); }, onChange: () => { changed(); renderFields(); } }));
+    box.append(window.renderQuestionOverlay(slide, { editable: true, aspectRatio: material.aspectRatio, selectedIndex: selectedElement, onSelect: (index) => { selectedElement = index; box.querySelectorAll('.slide-object').forEach((item) => item.classList.remove('selected')); const overlayIndex = slide.elements.slice(0, index + 1).filter((element) => ['text', 'shape'].includes(element.type)).length - 1; box.querySelectorAll('.question-slide-overlay .slide-object')[overlayIndex]?.classList.add('selected'); renderFields(); }, onChange: () => { changed(); renderList(); renderFields(); } }));
   }
   window.applyTextStyles(box, slide);
 }
