@@ -7,7 +7,7 @@ import { createLiveStore } from '../src/live-store.mjs';
 import { isBlockedResponse } from '../src/response-moderation.mjs';
 
 test('moderation catches abusive and political spelling variants without blocking ordinary words', () => {
-  for (const value of ['Ездин хуй', 'х у й', 'x*yй', 'п0литика', 'ПРЕЗИДЕНТ', 'идиот', 'бл@дь']) assert.equal(isBlockedResponse(value), true, value);
+  for (const value of ['Ездин хуй', 'Ездин х у й', 'х у й', 'x*yй', 'п0литика', 'ПРЕЗИДЕНТ', 'идиот', 'бл@дь']) assert.equal(isBlockedResponse(value), true, value);
   for (const value of ['страхуй', 'гребля', 'Занятие по истории', 'полезная дискуссия']) assert.equal(isBlockedResponse(value), false, value);
   assert.equal(isBlockedResponse('нежелательное выражение', 'нежелательное выражение'), true);
 });

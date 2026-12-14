@@ -25,6 +25,14 @@ export function isBlockedResponse(value, customContents = '') {
   if (!tokens.length) return false;
   const joined = tokens.join('');
   const candidates = [...tokens, ...(tokens.length > 1 && joined.length <= 40 ? [joined] : [])];
+  for (let start = 0; start < tokens.length; start++) {
+    if (tokens[start].length !== 1) continue;
+    let spaced = '';
+    for (let index = start; index < Math.min(tokens.length, start + 16) && tokens[index].length === 1; index++) {
+      spaced += tokens[index];
+      if (spaced.length >= 3) candidates.push(spaced);
+    }
+  }
   if (candidates.some((word) => obsceneRoot.test(word) || politicalRoot.test(word) || transliteratedRoot.test(word))) return true;
   if (String(value).includes('@') && isBlockedResponse(String(value).replaceAll('@', 'я'), customContents)) return true;
   if (customCache.contents !== customContents) customCache = { contents: customContents, entries: entriesFrom(customContents) };
