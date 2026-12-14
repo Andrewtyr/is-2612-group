@@ -10,7 +10,7 @@ class Element {
     this.listeners = {};
     this.style = {};
     this.dataset = {};
-    this.classList = { add() {} };
+    this.classList = { add() {}, toggle() {} };
     this.contentEditable = 'inherit';
     this.textContent = '';
   }
@@ -65,6 +65,29 @@ test('answer choices update in place for one answer, multiple answers and polls'
     option.blur();
     assert.equal(slide.options[1], 'Новый вариант');
   }
+});
+
+test('answer cards on the slide edit options and mark correct choices', () => {
+  const source = readFileSync(new URL('../src/editor.js', import.meta.url), 'utf8');
+  const helpers = source.slice(source.indexOf('function setQuestionCorrectOption('), source.indexOf('function canvasResponsePlaceholder('));
+  let saved = 0;
+  const make = vm.runInNewContext(`${helpers}; canvasQuestionOptions`, {
+    document: { createElement: (tag) => new Element(tag) },
+    node: (tag, value) => { const element = new Element(tag); element.textContent = value; return element; },
+    changed: () => { saved++; }, render() {}, renderCanvas() {}, renderFields() {}, renderList() {}, message() {},
+  });
+  for (const type of ['quiz', 'multi-quiz', 'poll']) {
+    const slide = { type, options: ['Первый', 'Второй'], correctIndex: 0, correctIndices: [0] };
+    const card = make(slide, { querySelector: () => null }).children[1];
+    const input = card.children[type === 'poll' ? 1 : 2];
+    input.value = 'Обновлённый вариант'; input.fire('input');
+    assert.equal(slide.options[1], 'Обновлённый вариант', `${type}: option is saved from the canvas`);
+    if (type !== 'poll') {
+      const correct = card.children[1]; correct.checked = true; correct.fire('change');
+      assert.equal(type === 'quiz' ? slide.correctIndex : slide.correctIndices.includes(1), type === 'quiz' ? 1 : true);
+    }
+  }
+  assert.ok(saved >= 3);
 });
 
 test('slide text can be edited directly without arrow keys moving its box', () => {

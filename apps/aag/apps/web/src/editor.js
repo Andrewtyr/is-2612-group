@@ -109,12 +109,58 @@ function editableCanvasText(element, slide, key, index = -1) {
   });
   return element;
 }
+function setQuestionCorrectOption(slide, index, checked) {
+  if (slide.type === 'poll') return true;
+  if (slide.type === 'quiz') { slide.correctIndex = index; return true; }
+  const selected = new Set(slide.correctIndices || []);
+  if (checked) selected.add(index); else selected.delete(index);
+  if (!selected.size) { message('Нужен хотя бы один правильный вариант.'); return false; }
+  slide.correctIndices = [...selected].sort((a, b) => a - b);
+  return true;
+}
+function removeQuestionOption(slide, index) {
+  if (slide.options.length <= 2) return;
+  slide.options.splice(index, 1);
+  if (slide.type === 'quiz') slide.correctIndex = Math.max(0, Math.min(slide.options.length - 1, (slide.correctIndex || 0) - (index < (slide.correctIndex || 0) ? 1 : 0)));
+  if (slide.type === 'multi-quiz') { slide.correctIndices = (slide.correctIndices || []).filter((item) => item !== index).map((item) => item > index ? item - 1 : item); if (!slide.correctIndices.length) slide.correctIndices = [0]; }
+  changed(); render();
+}
+function canvasQuestionOptions(slide, box) {
+  const list = document.createElement('ol'); list.className = 'canvas-answer-list'; list.setAttribute('aria-label', 'Варианты ответа: редактирование на слайде');
+  slide.options.forEach((value, index) => {
+    const row = document.createElement('li'); row.className = `canvas-answer-row${slide.type === 'poll' ? ' is-poll' : ''}`;
+    const isCorrect = slide.type === 'quiz' ? slide.correctIndex === index : (slide.correctIndices || []).includes(index);
+    row.classList.toggle('is-correct', slide.type !== 'poll' && isCorrect);
+    row.append(node('span', String(index + 1).padStart(2, '0')));
+    if (slide.type !== 'poll') {
+      const correct = document.createElement('input'); correct.type = slide.type === 'quiz' ? 'radio' : 'checkbox'; correct.name = slide.type === 'quiz' ? 'canvas-correct-option' : `canvas-correct-option-${index}`; correct.checked = isCorrect; correct.title = 'Правильный ответ'; correct.setAttribute('aria-label', `Вариант ${index + 1} правильный`);
+      correct.addEventListener('change', () => { if (!setQuestionCorrectOption(slide, index, correct.checked)) { correct.checked = true; return; } changed(); renderCanvas(); renderFields(); });
+      row.append(correct);
+    }
+    const input = document.createElement('input'); input.type = 'text'; input.value = value; input.maxLength = 300; input.placeholder = `Вариант ${index + 1}`; input.setAttribute('aria-label', `Текст варианта ${index + 1}`);
+    input.addEventListener('input', () => { const next = input.value.trim(); if (!next || next === slide.options[index]) return; slide.options[index] = next; const preview = box.querySelector(`.canvas-statistics-preview [data-option-index="${index}"]`); if (preview) preview.textContent = next; changed(); });
+    input.addEventListener('blur', () => { input.value = slide.options[index]; renderList(); renderFields(); });
+    row.append(input);
+    const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'canvas-answer-remove'; remove.textContent = '×'; remove.title = `Удалить вариант ${index + 1}`; remove.setAttribute('aria-label', remove.title); remove.disabled = slide.options.length <= 2; remove.addEventListener('click', () => removeQuestionOption(slide, index)); row.append(remove);
+    list.append(row);
+  });
+  const addRow = document.createElement('li'); addRow.className = 'canvas-answer-add-row';
+  const add = document.createElement('button'); add.type = 'button'; add.className = 'canvas-answer-add'; add.textContent = '＋ Добавить вариант'; add.disabled = slide.options.length >= 6; add.addEventListener('click', () => { slide.options.push(`Вариант ${slide.options.length + 1}`); changed(); render(); }); addRow.append(add); list.append(addRow);
+  return list;
+}
+function canvasResponsePlaceholder(slide) {
+  const panel = document.createElement('div'); panel.className = 'canvas-response-placeholder';
+  const content = slide.type === 'word-cloud' ? ['Облако ответов', 'Слова участников появятся здесь во время показа.'] : slide.type === 'text' ? ['Свободный ответ', 'Участники напишут ответ на своих устройствах.'] : ['Шкала ответов', 'Участники выберут значение на своих устройствах.'];
+  panel.append(node('strong', content[0]), node('span', content[1]));
+  return panel;
+}
 function renderCanvas() {
   const slide = current(); const box = $('canvas');
   box.dataset.design = slide.design || 'academy';
   const chart = ['quiz', 'multi-quiz', 'poll', 'scale', 'text'].includes(slide.type);
   box.classList.toggle('canvas-question-layout', isQuestion(slide) && (chart || !!slide.elements?.length));
-  box.classList.toggle('canvas-question-centered', chart && slide.statisticsPlacement === 'center');
+  box.classList.remove('canvas-question-centered');
+  box.classList.toggle('canvas-word-cloud', slide.type === 'word-cloud');
   box.style.removeProperty('background');
   box.style.backgroundImage = ''; box.style.backgroundSize = ''; box.style.backgroundPosition = '';
   box.style.aspectRatio = material.aspectRatio === '4:3' ? '4 / 3' : '16 / 9';
@@ -140,8 +186,9 @@ function renderCanvas() {
   box.style.backgroundSize = slide.template ? 'cover' : '';
   box.style.backgroundPosition = slide.template ? 'center' : '';
   if (slide.body || isQuestion(slide)) box.append(editableCanvasText(node('p', slide.body || ''), slide, 'body'));
-  const values = slide.options ?? slide.bullets;
-  if (values?.length) { const list = document.createElement(slide.options ? 'ol' : 'ul'); values.forEach((value, index) => list.append(slide.options ? editableCanvasText(node('li', value), slide, 'options', index) : node('li', value))); box.append(list); }
+  if (slide.options?.length) box.append(canvasQuestionOptions(slide, box));
+  else if (slide.bullets?.length) { const list = document.createElement('ul'); slide.bullets.forEach((value) => list.append(node('li', value))); box.append(list); }
+  if (['word-cloud', 'text'].includes(slide.type)) box.append(canvasResponsePlaceholder(slide));
   if (slide.type === 'scale') box.append(node('p', `Оценка от 1 до ${slide.maxValue}`));
   const side = document.createElement('div'); side.className = 'canvas-question-side';
   const mediaIndexes = (slide.elements ?? []).map((element, index) => ['image', 'video'].includes(element.type) ? index : -1).filter((index) => index >= 0);
@@ -151,9 +198,9 @@ function renderCanvas() {
   }
   if (chart) {
     const preview = document.createElement('aside'); preview.className = 'canvas-statistics-preview';
-    preview.append(node('strong', 'Результаты ответов'), node('small', 'Ответили: 0'));
+    preview.append(node('strong', 'Предпросмотр статистики'), node('small', 'Ответили: 0'));
     const labels = slide.options ?? (slide.type === 'scale' ? Array.from({ length: slide.maxValue }, (_, index) => String(index + 1)) : []);
-    labels.slice(0, 6).forEach((label) => { const row = document.createElement('div'); row.append(node('span', label), node('b', '0')); preview.append(row); });
+    labels.slice(0, 6).forEach((label, index) => { const row = document.createElement('div'); const caption = node('span', label); caption.dataset.optionIndex = String(index); if (slide.options) { caption.title = 'Нажмите, чтобы изменить вариант ответа'; caption.addEventListener('pointerdown', (event) => event.preventDefault()); caption.addEventListener('click', () => box.querySelectorAll('.canvas-answer-row input[type="text"]')[index]?.focus()); } row.append(caption, node('b', '0')); preview.append(row); });
     side.append(preview);
   }
   if (side.childElementCount) box.append(side);
@@ -180,8 +227,7 @@ function optionEditor(slide) {
       correct.checked = slide.type === 'quiz' ? slide.correctIndex === index : (slide.correctIndices || []).includes(index);
       correct.setAttribute('aria-label', `Вариант ${index + 1} правильный`);
       correct.addEventListener('change', () => {
-        if (slide.type === 'quiz') slide.correctIndex = index;
-        else { const selected = new Set(slide.correctIndices || []); if (correct.checked) selected.add(index); else selected.delete(index); if (!selected.size) { correct.checked = true; return message('Нужен хотя бы один правильный вариант.'); } slide.correctIndices = [...selected].sort((a, b) => a - b); }
+        if (!setQuestionCorrectOption(slide, index, correct.checked)) { correct.checked = true; return; }
         changed(); renderCanvas();
       });
       row.append(correct);
@@ -190,12 +236,7 @@ function optionEditor(slide) {
     input.addEventListener('input', () => { slide.options[index] = input.value; changed(); renderList(); renderCanvas(); });
     row.append(input);
     const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'button-secondary'; remove.textContent = '×'; remove.title = `Удалить вариант ${index + 1}`; remove.setAttribute('aria-label', remove.title); remove.disabled = slide.options.length <= 2;
-    remove.addEventListener('click', () => {
-      slide.options.splice(index, 1);
-      if (slide.type === 'quiz') slide.correctIndex = Math.max(0, Math.min(slide.options.length - 1, (slide.correctIndex || 0) - (index < (slide.correctIndex || 0) ? 1 : 0)));
-      if (slide.type === 'multi-quiz') { slide.correctIndices = (slide.correctIndices || []).filter((item) => item !== index).map((item) => item > index ? item - 1 : item); if (!slide.correctIndices.length) slide.correctIndices = [0]; }
-      changed(); render();
-    });
+    remove.addEventListener('click', () => removeQuestionOption(slide, index));
     row.append(remove); section.append(row);
   });
   const add = document.createElement('button'); add.type = 'button'; add.className = 'button-secondary studio-add-option'; add.textContent = '＋ Добавить вариант'; add.disabled = slide.options.length >= 6;
