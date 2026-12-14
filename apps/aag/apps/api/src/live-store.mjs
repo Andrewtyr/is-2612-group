@@ -1,5 +1,5 @@
 import { DatabaseSync } from 'node:sqlite';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { createHash, randomBytes, randomInt } from 'node:crypto';
 import { withWelcomeSlide } from './session-material.mjs';
@@ -8,10 +8,14 @@ import { isBlockedResponse } from './response-moderation.mjs';
 const tokenHash = (token) => createHash('sha256').update(token).digest('hex');
 const fail = (status, message) => { const issue = new Error(message); issue.status = status; throw issue; };
 const normalize = (value) => value.trim().replace(/\s+/g, ' ').toLocaleLowerCase('ru-RU');
+const builtInBlocklistPath = resolve(import.meta.dirname, '../config/word-cloud-blocklist.txt');
+const listBlockWords = (contents) => contents.split(/\r?\n/).map((line) => line.trim()).filter((line) => line && !line.startsWith('#'));
+const builtInBlockWords = listBlockWords(readFileSync(builtInBlocklistPath, 'utf8'));
+const builtInBlockKeys = new Set(builtInBlockWords.map((word) => word.toLocaleLowerCase('ru-RU')));
 
 export function createLiveStore(path, material, now = () => Date.now(), { maxParticipants = 5000, bannedWordsPath = process.env.AAG_WORD_BLOCKLIST_PATH ?? resolve(dirname(path), 'word-cloud-blocklist.txt') } = {}) {
   mkdirSync(dirname(bannedWordsPath), { recursive: true });
-  if (!existsSync(bannedWordsPath)) copyFileSync(resolve(import.meta.dirname, '../config/word-cloud-blocklist.txt'), bannedWordsPath);
+  if (!existsSync(bannedWordsPath)) copyFileSync(builtInBlocklistPath, bannedWordsPath);
   let bannedCache = { mtimeMs: -1, ctimeMs: -1, size: -1, contents: '' };
   const bannedWords = () => {
     const info = statSync(bannedWordsPath);
@@ -98,6 +102,28 @@ export function createLiveStore(path, material, now = () => Date.now(), { maxPar
   };
   return {
     close: () => db.close(),
+    getBlocklist() {
+      return { builtIn: builtInBlockWords, custom: listBlockWords(bannedWords()).filter((word) => !builtInBlockKeys.has(word.toLocaleLowerCase('ru-RU'))) };
+    },
+    setBlocklist(entries) {
+      if (!Array.isArray(entries) || entries.length > 1000) fail(400, 'Укажите не более 1000 строк списка.');
+      const unique = new Map();
+      for (const value of entries) {
+        if (typeof value !== 'string' || value.length > 100 || /[\r\n\x00-\x1f]/u.test(value)) fail(400, 'Каждое слово или выражение должно быть одной строкой до 100 символов.');
+        const word = value.trim();
+        if (!word) continue;
+        if (word.startsWith('#')) fail(400, 'Не начинайте слово со знака #.');
+        const key = word.toLocaleLowerCase('ru-RU');
+        if (!builtInBlockKeys.has(key)) unique.set(key, word);
+      }
+      const contents = [...unique.values()].join('\n') + (unique.size ? '\n' : '');
+      if (Buffer.byteLength(contents) > 65_536) fail(400, 'Список запрещённых слов слишком большой.');
+      const temporary = `${bannedWordsPath}.tmp-${process.pid}`;
+      writeFileSync(temporary, contents, { mode: 0o600 });
+      renameSync(temporary, bannedWordsPath);
+      bannedCache = { mtimeMs: -1, ctimeMs: -1, size: -1, contents: '' };
+      return this.getBlocklist();
+    },
     start(hostId, selectedMaterial = material, options = {}) {
       const format = options.format ?? 'lesson';
       if (!['lesson', 'event'].includes(format)) fail(400, 'Выберите формат занятия или мероприятия.');

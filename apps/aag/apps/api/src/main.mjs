@@ -6,6 +6,7 @@ import { createLiveStore } from './live-store.mjs';
 import { createMaterialStore } from './material-store.mjs';
 import { createImportStore } from './import-store.mjs';
 import { createStorageQuota } from './storage-quota.mjs';
+import { ensureAcademyHistoryMaterial } from './academy-history-material.mjs';
 
 const dataPath = resolve(process.env.AAG_DB_PATH ?? './data/aag.sqlite');
 const webRoot = resolve(import.meta.dirname, '../../web');
@@ -16,6 +17,7 @@ const liveStore = createLiveStore(dataPath, material);
 const uploadRoot = resolve(process.env.AAG_UPLOAD_DIR ?? './data/uploads');
 const storageQuota = createStorageQuota(dataPath, uploadRoot);
 materialStore.setQuota(storageQuota);
+ensureAcademyHistoryMaterial(store, materialStore);
 const importStore = createImportStore(dataPath, uploadRoot, undefined, storageQuota);
 const server = createApiServer({ store, materialStore, liveStore, importStore, storageQuota, webRoot });
 const port = Number(process.env.PORT ?? 4180);

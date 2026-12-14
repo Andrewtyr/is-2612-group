@@ -221,6 +221,12 @@ export function createApiServer({ store, materialStore, liveStore, importStore, 
         }
         if (path.startsWith('/api/admin/')) {
           if (session.user.role !== 'admin') error(403, 'Требуются права администратора.');
+          if (liveStore && path === '/api/admin/blocklist' && method === 'GET') return json(res, 200, liveStore.getBlocklist());
+          if (liveStore && path === '/api/admin/blocklist' && method === 'PUT') {
+            const result = liveStore.setBlocklist((await body(req)).entries);
+            store.audit(session.user.id, 'moderation.blocklist.update', null, `Дополнительных выражений: ${result.custom.length}`);
+            return json(res, 200, result);
+          }
           const ownerMaterials = materialStore && /^\/api\/admin\/users\/(\d+)\/materials(?:\/(\d+)(\/restore)?)?$/.exec(path);
           if (ownerMaterials) {
             const ownerId = Number(ownerMaterials[1]);

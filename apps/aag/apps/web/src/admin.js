@@ -12,6 +12,9 @@ adminPanel.innerHTML = `
       <div id="admin-users" class="admin-user-list"></div><section id="admin-materials-panel" class="admin-materials-panel" hidden><div class="panel-head"><div><h3 id="admin-materials-heading"></h3><p>Материалы хранятся на сервере. Архивирование можно отменить.</p></div><button id="admin-materials-close" type="button" class="button button-outline">Закрыть</button></div><label class="admin-checkbox"><input id="admin-materials-archived" type="checkbox"> Показать архив</label><div id="admin-materials-list"></div></section></div>
     <div class="admin-side-panels"><div class="panel"><div class="panel-head"><div><h3>Активные мероприятия</h3><p>Открытые сессии и число участников.</p></div></div><div id="admin-live"></div></div>
     <div class="panel"><div class="panel-head"><div><h3>Журнал действий</h3><p>Последние изменения в системе.</p></div></div><div id="admin-audit"></div></div></div></div>
+    <div class="panel admin-blocklist" id="admin-blocklist-panel"><div class="panel-head"><div><h3>Запрещённые слова и выражения</h3><p>Список действует для имён участников и ответов в интерактиве. Каждое выражение укажите с новой строки.</p></div></div>
+      <form id="admin-blocklist-form"><label for="admin-blocklist-custom">Дополнительные слова и выражения</label><textarea id="admin-blocklist-custom" rows="9" spellcheck="false" maxlength="65536" placeholder="Одно слово или выражение в каждой строке"></textarea><div class="admin-blocklist-actions"><button class="button button-primary" type="submit">Сохранить список</button><button class="button button-outline" id="admin-blocklist-reload" type="button">Отменить изменения</button></div></form>
+      <details class="admin-blocklist-built-in"><summary>Встроенные ограничения (<span id="admin-blocklist-built-in-count">0</span>)</summary><p>Эти слова всегда блокируются. Дополнить их можно в поле выше.</p><div id="admin-blocklist-built-in-list"></div></details></div>
     <div class="panel admin-create" id="admin-create-panel"><div class="panel-head"><div><h3>Добавить пользователя</h3><p>Выберите роль и задайте пароль не короче 12 символов.</p></div></div><form id="admin-create-form" class="admin-form">
       <label>Логин<input name="login" required minlength="3" maxlength="40" pattern="[A-Za-z0-9._-]+" autocomplete="off"></label>
       <label>Имя<input name="displayName" required maxlength="100" autocomplete="off"></label>
@@ -153,14 +156,32 @@ async function loadAudit() {
   }
 }
 
+async function loadBlocklist() {
+  const { builtIn, custom } = await request('/aag/api/admin/blocklist');
+  document.getElementById('admin-blocklist-custom').value = custom.join('\n');
+  document.getElementById('admin-blocklist-built-in-count').textContent = String(builtIn.length);
+  document.getElementById('admin-blocklist-built-in-list').textContent = builtIn.join(' · ');
+}
+
 function enter(user, csrfToken) {
   currentUser = user; csrf = csrfToken;
   if (user.role !== 'admin') { loginPanel.hidden = false; workspace.hidden = true; showMessage('У этой учётной записи нет прав администратора. Войдите как администратор.'); return; }
   loginPanel.hidden = true; workspace.hidden = false;
   document.getElementById('admin-current-user').textContent = `Здравствуйте, ${user.displayName}`;
-  Promise.all([loadUsers(), loadLive(), loadAudit()]).catch((issue) => showMessage(issue.message));
+  Promise.all([loadUsers(), loadLive(), loadAudit(), loadBlocklist()]).catch((issue) => showMessage(issue.message));
 }
 
+document.getElementById('admin-blocklist-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const entries = document.getElementById('admin-blocklist-custom').value.split(/\r?\n/);
+  try {
+    const result = await request('/aag/api/admin/blocklist', { method: 'PUT', data: { entries } });
+    document.getElementById('admin-blocklist-custom').value = result.custom.join('\n');
+    await loadAudit();
+    showMessage(`Список сохранён. Дополнительных выражений: ${result.custom.length}.`);
+  } catch (issue) { showMessage(issue.message); }
+});
+document.getElementById('admin-blocklist-reload').addEventListener('click', () => loadBlocklist().then(() => showMessage('Несохранённые изменения отменены.')).catch((issue) => showMessage(issue.message)));
 document.getElementById('admin-login-form').addEventListener('submit', async (event) => {
   event.preventDefault(); showMessage('');
   const form = event.currentTarget;
