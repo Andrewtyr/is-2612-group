@@ -3,6 +3,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, statSync } from 'nod
 import { dirname, resolve } from 'node:path';
 import { createHash, randomBytes, randomInt } from 'node:crypto';
 import { withWelcomeSlide } from './session-material.mjs';
+import { isBlockedResponse } from './response-moderation.mjs';
 
 const tokenHash = (token) => createHash('sha256').update(token).digest('hex');
 const fail = (status, message) => { const issue = new Error(message); issue.status = status; throw issue; };
@@ -11,16 +12,14 @@ const normalize = (value) => value.trim().replace(/\s+/g, ' ').toLocaleLowerCase
 export function createLiveStore(path, material, now = () => Date.now(), { maxParticipants = 5000, bannedWordsPath = process.env.AAG_WORD_BLOCKLIST_PATH ?? resolve(dirname(path), 'word-cloud-blocklist.txt') } = {}) {
   mkdirSync(dirname(bannedWordsPath), { recursive: true });
   if (!existsSync(bannedWordsPath)) copyFileSync(resolve(import.meta.dirname, '../config/word-cloud-blocklist.txt'), bannedWordsPath);
-  let bannedCache = { mtimeMs: -1, ctimeMs: -1, size: -1, words: new Set() };
-  const wordTokens = (value) => (value.normalize('NFKD').replace(/[\p{M}\p{Default_Ignorable_Code_Point}]/gu, '').toLocaleLowerCase('ru-RU').match(/[\p{L}\p{N}]+/gu) ?? []).join(' ');
+  let bannedCache = { mtimeMs: -1, ctimeMs: -1, size: -1, contents: '' };
   const bannedWords = () => {
     const info = statSync(bannedWordsPath);
     if (info.size > 65_536) fail(500, 'Список запрещённых слов слишком большой.');
     if (info.mtimeMs !== bannedCache.mtimeMs || info.ctimeMs !== bannedCache.ctimeMs || info.size !== bannedCache.size) {
-      const words = new Set(readFileSync(bannedWordsPath, 'utf8').split(/\r?\n/).map((line) => line.trim()).filter((line) => line && !line.startsWith('#')).map(wordTokens).filter(Boolean));
-      bannedCache = { mtimeMs: info.mtimeMs, ctimeMs: info.ctimeMs, size: info.size, words };
+      bannedCache = { mtimeMs: info.mtimeMs, ctimeMs: info.ctimeMs, size: info.size, contents: readFileSync(bannedWordsPath, 'utf8') };
     }
-    return bannedCache.words;
+    return bannedCache.contents;
   };
   mkdirSync(dirname(path), { recursive: true });
   const db = new DatabaseSync(path);
@@ -72,8 +71,10 @@ export function createLiveStore(path, material, now = () => Date.now(), { maxPar
   const cloudStopWords = new Set(['и', 'в', 'во', 'на', 'о', 'об', 'с', 'со', 'а', 'но', 'по', 'для', 'что', 'это', 'как', 'от', 'из', 'за', 'к', 'ко', 'у', 'не']);
   const cloud = (id, index) => {
     const counts = new Map();
+    const blocklist = bannedWords();
     const responses = db.prepare('SELECT normalized FROM live_responses WHERE event_id=? AND slide_index=? AND hidden=0').all(id, index);
     for (const { normalized } of responses) {
+      if (isBlockedResponse(normalized, blocklist)) continue;
       const tokens = (normalized?.match(/[\p{L}\p{N}]+/gu) ?? []).filter((word) => word.length > 1 && /\p{L}/u.test(word) && !cloudStopWords.has(word));
       for (const word of new Set(tokens)) counts.set(word, (counts.get(word) ?? 0) + 1);
     }
@@ -118,6 +119,7 @@ export function createLiveStore(path, material, now = () => Date.now(), { maxPar
     join(code, name, user = null) {
       name = String(user?.displayName ?? name ?? '').trim().replace(/\s+/g, ' ');
       if (!name || name.length > 40) fail(400, 'Укажите имя до 40 символов.');
+      if (isBlockedResponse(name, bannedWords())) fail(400, 'Выберите другое имя участника.');
       const row = db.prepare("SELECT * FROM live_events WHERE code=? AND status IN ('active','paused') AND joins_open=1").get(String(code ?? '').replace(/\s/g, ''));
       if (!row) fail(404, 'Активная сессия с таким кодом не найдена.');
       if (user?.id && db.prepare('SELECT id FROM live_participants WHERE event_id=? AND user_id=? AND revoked_at IS NULL').get(row.id, user.id)) fail(409, 'Вы уже подключены к этому мероприятию. Вернитесь в прежнюю вкладку.');
@@ -268,13 +270,13 @@ export function createLiveStore(path, material, now = () => Date.now(), { maxPar
         storedAnswer = String(answer);
       } else if (slide.type === 'text') {
         if (typeof answer !== 'string' || !answer.trim() || answer.trim().length > 1000) fail(400, 'Введите ответ до 1000 символов.');
+        if (isBlockedResponse(answer, bannedWords())) fail(400, 'Ответ содержит запрещённое выражение.');
         storedAnswer = answer.trim();
       } else if (slide.type === 'word-cloud') {
         if (typeof answer !== 'string') fail(400, 'Введите короткий ответ.');
         normalized = normalize(answer);
         if (!normalized || normalized.length > 80 || normalized.split(' ').length > 8) fail(400, 'Введите слово или короткую фразу: до 8 слов и 80 символов.');
-        const tokens = ` ${wordTokens(normalized)} `;
-        if ([...bannedWords()].some((entry) => tokens.includes(` ${entry} `))) fail(400, 'Это слово или выражение запрещено для облака.');
+        if (isBlockedResponse(normalized, bannedWords())) fail(400, 'Это слово или выражение запрещено для облака.');
         storedAnswer = answer.trim();
       } else fail(409, 'На этом слайде нет вопроса.');
       db.prepare('INSERT INTO live_responses(event_id,slide_index,participant_id,answer,normalized,points,submitted_at) VALUES(?,?,?,?,?,?,?)').run(id, index, person.id, storedAnswer, normalized, points, now());
@@ -294,7 +296,7 @@ export function createLiveStore(path, material, now = () => Date.now(), { maxPar
       const eventMaterial = materialFor(row);
       const { correctIndex, correctIndices, note, ...slide } = eventMaterial.slides[row.slide_index];
       const q = question(id, row.slide_index);
-      return { event: publicEvent(row), slide: { ...slide, statisticsPlacement: statisticsPlacement(id, row.slide_index, slide) }, aspectRatio: eventMaterial.aspectRatio || '16:9', slideCount: eventMaterial.slides.length, participantCount: db.prepare('SELECT count(*) AS n FROM live_participants WHERE event_id=?').get(id).n, answerCount: q ? db.prepare('SELECT count(*) AS n FROM live_responses WHERE event_id=? AND slide_index=?').get(id, row.slide_index).n : 0, question: q && { deadline: q.deadline, closed: !!q.closed_at || q.deadline <= (row.paused_at ?? now()) }, statistics: statisticsVisible(id, row.slide_index, q) && ['quiz', 'multi-quiz', 'poll', 'scale', 'text'].includes(slide.type) ? statisticsFor(id, row.slide_index, slide) : null, wordCloud: slide.type === 'word-cloud' && q ? cloud(id, row.slide_index) : [], leaderboard: row.rating_enabled && row.leaderboard_published ? leaderboardFor(id, 5) : [] };
+      return { event: publicEvent(row), slide: { ...slide, statisticsPlacement: statisticsPlacement(id, row.slide_index, slide) }, aspectRatio: eventMaterial.aspectRatio || '16:9', slideCount: eventMaterial.slides.length, participantCount: db.prepare('SELECT count(*) AS n FROM live_participants WHERE event_id=?').get(id).n, answerCount: q ? db.prepare('SELECT count(*) AS n FROM live_responses WHERE event_id=? AND slide_index=?').get(id, row.slide_index).n : 0, question: q && { deadline: q.deadline, closed: !!q.closed_at || q.deadline <= (row.paused_at ?? now()) }, statistics: statisticsVisible(id, row.slide_index, q) && ['quiz', 'multi-quiz', 'poll', 'scale', 'text'].includes(slide.type) ? statisticsFor(id, row.slide_index, slide) : null, wordCloud: slide.type === 'word-cloud' && q ? cloud(id, row.slide_index) : [], leaderboard: row.rating_enabled && (row.leaderboard_published || slide.type === 'leaderboard') ? leaderboardFor(id, slide.type === 'leaderboard' ? 10 : 5) : [] };
     },
     getParticipant(id, token) {
       const row = event(id); const person = participant(id, token);
@@ -306,7 +308,7 @@ export function createLiveStore(path, material, now = () => Date.now(), { maxPar
       const total = db.prepare(`SELECT coalesce(sum(CASE WHEN q.closed_at IS NOT NULL OR q.deadline <= ? THEN r.points ELSE 0 END),0) AS points
         FROM live_responses r LEFT JOIN live_questions q ON q.event_id=r.event_id AND q.slide_index=r.slide_index
         WHERE r.participant_id=?`).get(row.paused_at ?? now(), person.id).points;
-      return { event: publicEvent(row), slide: publicSlide, aspectRatio: eventMaterial.aspectRatio || '16:9', slideIndex: row.slide_index, slideCount: eventMaterial.slides.length, participant: { id: person.id, name: person.name, guest: !person.user_id }, question: q && { deadline: q.deadline, closed: !!q.closed_at || q.deadline <= (row.paused_at ?? now()), published: !!q.published }, answered: !!own, totalPoints: total, wordCloud: slide.type === 'word-cloud' && q?.published ? cloud(id, row.slide_index) : [] };
+      return { event: publicEvent(row), slide: publicSlide, aspectRatio: eventMaterial.aspectRatio || '16:9', slideIndex: row.slide_index, slideCount: eventMaterial.slides.length, participant: { id: person.id, name: person.name, guest: !person.user_id }, question: q && { deadline: q.deadline, closed: !!q.closed_at || q.deadline <= (row.paused_at ?? now()), published: !!q.published }, answered: !!own, totalPoints: total, wordCloud: slide.type === 'word-cloud' && q?.published ? cloud(id, row.slide_index) : [], leaderboard: slide.type === 'leaderboard' && row.rating_enabled ? leaderboardFor(id, 10) : [] };
     },
     listReports(hostId) {
       return db.prepare('SELECT e.*,count(p.id) AS participant_count FROM live_events e LEFT JOIN live_participants p ON p.event_id=e.id WHERE e.host_id=? GROUP BY e.id ORDER BY e.created_at DESC').all(hostId).map((row) => ({ ...publicEvent(row), createdAt: row.created_at, participantCount: row.participant_count }));

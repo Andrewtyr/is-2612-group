@@ -111,6 +111,9 @@ body.editor-mode > header { display: none; }
 #editor-panel .ribbon-paragraph-buttons{display:flex;gap:5px;margin:auto 0}
 #editor-panel .toolbar-question{display:flex;flex-direction:column;min-width:0;width:760px}
 #editor-panel .question-kind-gallery{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;width:100%}
+#editor-panel .toolbar-rating{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:8px;min-width:190px}
+#editor-panel .toolbar-rating .rating-visibility{display:flex;align-items:center;gap:7px;max-width:210px;color:#24513a;font-size:11px;font-weight:700;line-height:1.25;cursor:pointer}
+#editor-panel .toolbar-rating .rating-visibility input{width:17px;height:17px;flex:none;accent-color:#007d4d}
 #editor-panel .question-kind-gallery button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:0;min-height:68px;padding:4px 5px;border:1px solid #cbdccc;background:#f6faf7;color:#17593b;font-size:10px;font-weight:800;text-align:center;white-space:normal;cursor:pointer}
 #editor-panel .question-kind-gallery button:hover{border-color:#0a7d56;background:#e7f4ec}
 #editor-panel .question-kind-gallery b{font-size:23px;line-height:1}

@@ -53,13 +53,13 @@ body.editor-mode #message:not(:empty) { padding: 12px 16px; }
 #editor-panel .studio-panel-heading h2 { margin: 0; padding: 0; border: 0; font-size: 13px; }
 #editor-panel .studio-panel-heading > span { color: #687e6d; font-size: 10px; font-weight: 800; white-space: nowrap; }
 #editor-panel #inspector-kind { padding: 5px 7px; border-radius: 6px; color: #6b5427; background: #faf3e0; }
-#editor-panel #slide-list { display: grid; gap: 9px; margin: 12px 0; }
-#editor-panel .slide-list-row { display: grid; grid-template-columns: 20px minmax(0, 1fr); align-items: start; gap: 5px; }
+#editor-panel #slide-list { display: grid; gap: 9px; width: 100%; min-width: 0; margin: 12px 0; }
+#editor-panel .slide-list-row { display: grid; grid-template-columns: 20px minmax(0, 1fr); align-items: start; gap: 5px; width: 100%; min-width: 0; }
 #editor-panel .slide-list-row > span { padding-top: 40px; color: #617468; text-align: center; font-size: 11px; font-weight: 800; }
-#editor-panel .slide-thumb { display: grid; gap: 4px; min-height: 0; width: 100%; padding: 5px; margin: 0; border: 2px solid transparent; border-radius: 9px; background: transparent; color: #21392b; text-align: left; box-shadow: none; }
+#editor-panel .slide-thumb { display: grid; grid-template-columns: minmax(0,1fr); gap: 4px; min-width: 0; min-height: 0; width: 100%; padding: 5px; margin: 0; border: 2px solid transparent; border-radius: 9px; background: transparent; color: #21392b; text-align: left; box-shadow: none; }
 #editor-panel .slide-thumb:hover { background: #f1f6f1; }
 #editor-panel .slide-thumb.selected { border-color: #b59345; background: #f7f5ed; box-shadow: none; }
-#editor-panel .slide-thumb-preview { display: flex; flex-direction: column; justify-content: center; width: 100%; aspect-ratio: 16/9; overflow: hidden; padding: 12px; border-radius: 5px; background: linear-gradient(120deg,#06462f,#00804a) center/cover; color: #fff; }
+#editor-panel .slide-thumb-preview { display: flex; flex-direction: column; justify-content: center; box-sizing: border-box; width: 100%; min-width: 0; max-width: 100%; aspect-ratio: 16/9; overflow: hidden; padding: 9px; border-radius: 5px; background: linear-gradient(120deg,#06462f,#00804a) center/cover; color: #fff; }
 #editor-panel .slide-thumb-preview.is-question { background: linear-gradient(120deg,#073b2b,#0d8552); }
 #editor-panel .slide-thumb-preview strong { display: -webkit-box; overflow: hidden; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-size: 12px; line-height: 1.15; }
 #editor-panel .slide-thumb-preview em { display: -webkit-box; overflow: hidden; -webkit-line-clamp: 2; -webkit-box-orient: vertical; margin-top: 6px; color: #e8eecb; font-size: 8px; font-style: normal; }
@@ -71,7 +71,7 @@ body.editor-mode #message:not(:empty) { padding: 12px 16px; }
 #editor-panel .import-note { margin: 7px 0 0; font-size: 10px; }
 #editor-panel .editor-center { display: flex; flex-direction: column; align-items: center; min-width: 0; gap: 8px; padding: 26px; background: #e9eeea; }
 #editor-panel .canvas-panel { width: 100%; max-width: 1200px; padding: 0; border: 0; border-radius: 5px; box-shadow: 0 12px 30px #102e1e24; background: transparent; }
-#editor-panel .canvas { width: 100%; min-height: 0; overflow: hidden; border-radius: 5px; }
+#editor-panel .canvas { width: 100%; min-height: 0; overflow: hidden; border-radius: 5px; container-type: inline-size; }
 #editor-panel .studio-canvas-footer { display: flex; justify-content: space-between; width: 100%; max-width: 1200px; color: #59715e; font-size: 11px; font-weight: 700; }
 #editor-panel .slide-fields .form { display: grid; gap: 14px; margin: 16px 0 0; }
 #editor-panel .slide-fields .form label { font-size: 11px; }
@@ -107,7 +107,7 @@ body.editor-mode #message:not(:empty) { padding: 12px 16px; }
   #editor-panel .editor-layout { display: flex; flex-direction: column; }
   #editor-panel .slide-list { max-height: 255px; overflow-y: auto; border-right: 0!important; border-bottom: 1px solid #dbe5dc!important; }
   #editor-panel #slide-list { display: flex; overflow-x: auto; }
-  #editor-panel .slide-list-row { flex: 0 0 158px; }
+  #editor-panel .slide-list-row { flex: 0 0 158px; width: 158px; }
   #editor-panel .editor-center { padding: 12px; }
   #editor-panel .slide-fields .form { grid-template-columns: 1fr; }
 }

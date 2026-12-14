@@ -64,6 +64,19 @@ test('score visibility defaults to off for polls and can be set per slide', () =
   assert.equal(view.showPointsOnSlide({ type: 'quiz' }), true);
   assert.equal(view.showPointsOnSlide({ type: 'quiz', showPoints: false }), false);
   assert.equal(view.showPointsOnSlide({ type: 'poll', showPoints: true }), true);
+  assert.equal(view.showPointsOnSlide({ type: 'leaderboard' }), true);
+});
+
+test('final ranking updates with scores and respects hidden point values', () => {
+  const document = { createElement: (tag) => ({ tag, children: [], append(...items) { this.children.push(...items); } }) };
+  const context = { window: {}, document };
+  vm.runInNewContext(readFileSync(resolve('src', 'presentation-view.js'), 'utf8'), context);
+  const data = { slideIndex: 2, slide: { type: 'leaderboard' }, leaderboard: [{ place: 1, name: 'Анна', points: 100 }], event: { status: 'active' } };
+  assert.notEqual(context.window.participantRenderKey(data), context.window.participantRenderKey({ ...data, leaderboard: [{ place: 1, name: 'Анна', points: 200 }] }));
+  const visible = context.window.renderLeaderboardSlide(data.leaderboard);
+  assert.equal(visible.children[0].children[2].textContent, '100 баллов');
+  const hidden = context.window.renderLeaderboardSlide(data.leaderboard, { showPoints: false });
+  assert.equal(hidden.children[0].children.length, 2);
 });
 
 test('projector keeps the same video slide while live counters update', () => {

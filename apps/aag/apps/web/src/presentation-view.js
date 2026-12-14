@@ -19,9 +19,26 @@ window.participantRenderKey = (data) => [
   data.answered,
   data.question?.published,
   data.event.status,
+  data.slide?.type === 'leaderboard' ? JSON.stringify(data.leaderboard) : '',
 ].join(':');
 
-window.showPointsOnSlide = (slide) => slide.showPoints ?? ['quiz', 'multi-quiz', 'text'].includes(slide.type);
+window.showPointsOnSlide = (slide) => slide.showPoints ?? ['quiz', 'multi-quiz', 'text', 'leaderboard'].includes(slide.type);
+
+window.renderLeaderboardSlide = (people = [], { ratingEnabled = true, showPoints = true, preview = false } = {}) => {
+  const panel = document.createElement('div'); panel.className = 'leaderboard-slide';
+  if (!ratingEnabled) { panel.textContent = 'Рейтинг выключен в настройках проведения'; return panel; }
+  if (preview) { panel.classList.add('leaderboard-preview'); people = [{ place: 1, name: 'Участник 1', points: 300 }, { place: 2, name: 'Участник 2', points: 240 }, { place: 3, name: 'Участник 3', points: 180 }]; }
+  if (!people.length) { panel.textContent = 'Пока нет участников'; return panel; }
+  people.slice(0, 10).forEach((person) => {
+    const row = document.createElement('div'); row.className = 'leaderboard-slide-row';
+    const place = document.createElement('b'); place.textContent = String(person.place);
+    const name = document.createElement('span'); name.textContent = person.name;
+    row.append(place, name);
+    if (showPoints) { const points = document.createElement('strong'); points.textContent = `${person.points} баллов`; row.append(points); }
+    panel.append(row);
+  });
+  return panel;
+};
 
 window.projectorRenderKey = (data) => JSON.stringify([data.event.slideIndex, data.slide]);
 window.projectorTypography = (slide) => {

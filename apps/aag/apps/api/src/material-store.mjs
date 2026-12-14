@@ -30,7 +30,7 @@ export function validateMaterial(input) {
   const slides = input.slides.map((item) => {
     if (!item || typeof item !== 'object') fail(400, 'Некорректный слайд.');
     const type = item.type;
-    if (!['cover', 'content', 'closing', 'quiz', 'multi-quiz', 'poll', 'scale', 'text', 'word-cloud', 'imported'].includes(type)) fail(400, 'Неизвестный тип слайда.');
+    if (!['cover', 'content', 'closing', 'quiz', 'multi-quiz', 'poll', 'scale', 'text', 'word-cloud', 'leaderboard', 'imported'].includes(type)) fail(400, 'Неизвестный тип слайда.');
     const slide = { type, eyebrow: cleanText(item.eyebrow, 100), title: cleanText(item.title, 200, true), body: cleanText(item.body, 1500), note: cleanText(item.note, 1500) };
     if (item.design !== undefined) {
       if (!['academy', 'aurora', 'midnight', 'paper', 'ocean', 'sunset', 'forest', 'minimal'].includes(item.design)) fail(400, 'Неизвестная тема оформления.');
@@ -89,10 +89,10 @@ export function validateMaterial(input) {
       slide.showStatistics = item.showStatistics;
     }
     if (item.showPoints !== undefined) {
-      if (!questionType || typeof item.showPoints !== 'boolean') fail(400, 'Некорректная настройка баллов.');
+      if (typeof item.showPoints !== 'boolean') fail(400, 'Некорректная настройка баллов.');
       slide.showPoints = item.showPoints;
     }
-    if ((['cover', 'content', 'closing'].includes(type) || questionType) && item.background !== undefined) {
+    if ((['cover', 'content', 'closing', 'leaderboard'].includes(type) || questionType) && item.background !== undefined) {
       if (typeof item.background !== 'string' || !/^#[0-9a-f]{6}$/i.test(item.background)) fail(400, 'Некорректный фон слайда.');
       slide.background = item.background;
     }

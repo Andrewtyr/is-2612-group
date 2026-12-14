@@ -39,7 +39,7 @@ function changed() {
 }
 function renderList() {
   const box = $('slide-list'); box.replaceChildren();
-  const labels = { quiz: 'Один ответ', 'multi-quiz': 'Несколько ответов', poll: 'Опрос', scale: 'Шкала', text: 'Свободный ответ', 'word-cloud': 'Облако тегов', imported: 'Импорт', cover: 'Титульный', content: 'Слайд', closing: 'Завершение' };
+  const labels = { quiz: 'Один ответ', 'multi-quiz': 'Несколько ответов', poll: 'Опрос', scale: 'Шкала', text: 'Свободный ответ', 'word-cloud': 'Облако тегов', leaderboard: 'Итоговый рейтинг', imported: 'Импорт', cover: 'Титульный', content: 'Слайд', closing: 'Завершение' };
   const questions = $('question-list'); questions.replaceChildren();
   material.slides.forEach((slide, index) => {
     const row = document.createElement('div'); row.className = 'slide-list-row'; row.draggable = true;
@@ -61,17 +61,18 @@ function renderList() {
     preview.dataset.design = slide.design || 'academy';
     if (slide.template?.importId && slide.template.page) preview.style.backgroundImage = `linear-gradient(#063825a0,#063825b8),url("/aag/api/imports/${slide.template.importId}/pages/${slide.template.page}")`;
     const title = node('strong', slide.title || 'Без названия'); preview.append(title);
-    const lines = (slide.options ?? slide.bullets ?? []).slice(0, 3);
+    const lines = (slide.type === 'leaderboard' ? ['1. Участник', '2. Участник', '3. Участник'] : slide.options ?? slide.bullets ?? []).slice(0, 3);
     if (lines.length) { const list = document.createElement('span'); list.className = 'slide-thumb-lines'; lines.forEach((value) => list.append(node('i', value))); preview.append(list); }
     else if (slide.body) preview.append(node('em', slide.body));
     button.append(preview, node('small', labels[slide.type] ?? 'Слайд'));
-    button.addEventListener('click', () => { selected = index; if (!isQuestion(slide)) lastPresentationSlide = index; selectedElement = -1; selectedElements = []; setTab(isQuestion(slide) ? 'interactive' : 'presentation'); });
+    button.addEventListener('click', () => { selected = index; if (!isInteractiveSlide(slide)) lastPresentationSlide = index; selectedElement = -1; selectedElements = []; setTab(isInteractiveSlide(slide) ? 'interactive' : 'presentation'); });
     row.append(button); box.append(row);
     if (isQuestion(slide)) { const questionButton = button.cloneNode(true); questionButton.addEventListener('click', () => { selected = index; selectedElement = -1; selectedElements = []; setTab('interactive'); }); questions.append(questionButton); }
   });
   $('slide-counter').textContent = `${material.slides.length} ${material.slides.length === 1 ? 'слайд' : material.slides.length < 5 ? 'слайда' : 'слайдов'}`;
 }
 const isQuestion = (slide) => ['quiz', 'multi-quiz', 'poll', 'scale', 'text', 'word-cloud'].includes(slide?.type);
+const isInteractiveSlide = (slide) => isQuestion(slide) || slide?.type === 'leaderboard';
 function setTab(tab) {
   activeTab = tab;
   $('editor-panel').dataset.ribbon = tab;
@@ -186,6 +187,7 @@ function renderCanvas() {
   box.style.backgroundSize = slide.template ? 'cover' : '';
   box.style.backgroundPosition = slide.template ? 'center' : '';
   if (slide.body || isQuestion(slide)) box.append(editableCanvasText(node('p', slide.body || ''), slide, 'body'));
+  if (slide.type === 'leaderboard') box.append(window.renderLeaderboardSlide([], { preview: true, showPoints: window.showPointsOnSlide(slide) }));
   if (slide.options?.length) box.append(canvasQuestionOptions(slide, box));
   else if (slide.bullets?.length) { const list = document.createElement('ul'); slide.bullets.forEach((value) => list.append(node('li', value))); box.append(list); }
   if (['word-cloud', 'text'].includes(slide.type)) box.append(canvasResponsePlaceholder(slide));
@@ -453,8 +455,9 @@ function renderFields() {
     return;
   }
   box.append(field('Заголовок', 'title'), field('Метка над заголовком', 'eyebrow'), field('Текст', 'body', 'textarea'));
+  if (slide.type === 'leaderboard') box.append(node('p', 'Слайд показывает 10 лучших участников и обновляется во время показа. При запуске включите рейтинг; итоговые баллы появятся здесь автоматически.'));
   textFormatting(box, slide);
-  if (!isQuestion(slide)) {
+  if (!isInteractiveSlide(slide)) {
     const editParts = document.createElement('button'); editParts.type = 'button'; editParts.className = 'button-secondary'; editParts.textContent = 'Редактировать части текста отдельно';
     editParts.addEventListener('click', () => { ensureElements(); selectedElement = 0; changed(); render(); });
     box.append(editParts);
@@ -494,22 +497,23 @@ function renderFields() {
     setting.append(select); box.append(setting);
   }
   if (isQuestion(slide)) { const hint = document.createElement('p'); hint.textContent = 'Статистика видна на слайде сразу и обновляется по мере ответов. Изменения редактора попадут в новый показ; в уже запущенном показе положение меняется кнопкой в пульте ведущего.'; box.append(hint); }
-  if (isQuestion(slide)) { const setting = document.createElement('label'); const input = document.createElement('input'); input.type = 'checkbox'; input.checked = slide.showPoints ?? ['quiz', 'multi-quiz', 'text'].includes(slide.type); input.addEventListener('change', () => { slide.showPoints = input.checked; changed(); }); setting.append(input, document.createTextNode(' Показывать баллы участнику на этом слайде')); box.append(setting); }
+  if (isInteractiveSlide(slide)) { const setting = document.createElement('label'); const input = document.createElement('input'); input.type = 'checkbox'; input.checked = window.showPointsOnSlide(slide); input.addEventListener('change', () => { slide.showPoints = input.checked; changed(); render(); }); setting.append(input, document.createTextNode(' Показывать баллы участнику на этом слайде')); box.append(setting); }
   if (isQuestion(slide) && slide.elements?.length) appendElementFields(box, slide);
   box.append(field('Заметки ведущего', 'note', 'textarea'));
 }
 function render() {
   if (selectedElement < 0) selectedElements = [];
   renderList(); renderCanvas(); renderFields(); const question = isQuestion(current());
+  $('show-points-on-slide').checked = window.showPointsOnSlide(current());
   $('editor-panel').dataset.ribbon = activeTab;
-  $('inspector-title').textContent = question ? 'Интерактивный элемент' : 'Свойства слайда';
-  $('inspector-kind').textContent = question ? ({ quiz: 'ОДИН ОТВЕТ', 'multi-quiz': 'НЕСКОЛЬКО ОТВЕТОВ', poll: 'ОПРОС', scale: 'ШКАЛА', text: 'СВОБОДНЫЙ ОТВЕТ', 'word-cloud': 'ОБЛАКО ТЕГОВ' }[current().type]) : 'СЛАЙД';
+  $('inspector-title').textContent = isInteractiveSlide(current()) ? 'Интерактивный элемент' : 'Свойства слайда';
+  $('inspector-kind').textContent = isInteractiveSlide(current()) ? ({ quiz: 'ОДИН ОТВЕТ', 'multi-quiz': 'НЕСКОЛЬКО ОТВЕТОВ', poll: 'ОПРОС', scale: 'ШКАЛА', text: 'СВОБОДНЫЙ ОТВЕТ', 'word-cloud': 'ОБЛАКО ТЕГОВ', leaderboard: 'ИТОГОВЫЙ РЕЙТИНГ' }[current().type]) : 'СЛАЙД';
   $('current-slide-label').textContent = `Слайд ${selected + 1} из ${material.slides.length}`;
   $('canvas-aspect-label').textContent = material.aspectRatio || '16:9';
   $('move-up').disabled = selected === 0; $('move-down').disabled = selected === material.slides.length - 1;
   $('delete-slide').disabled = material.slides.length === 1; $('duplicate-slide').disabled = material.slides.length >= 150;
-  for (const id of ['add-text', 'add-shape', 'add-table', 'add-chart']) $(id).disabled = isQuestion(current());
-  for (const id of ['add-image', 'add-video', 'add-video-link']) $(id).disabled = false;
+  for (const id of ['add-text', 'add-shape', 'add-table', 'add-chart']) $(id).disabled = isInteractiveSlide(current());
+  for (const id of ['add-image', 'add-video', 'add-video-link']) $(id).disabled = current().type === 'leaderboard';
   $('layer-back').disabled = $('layer-front').disabled = selectedElement < 0 || !current().elements;
   $('align-objects').disabled = selectedElements.length < 2;
   $('undo-button').disabled = !undoStack.length; $('redo-button').disabled = !redoStack.length;
@@ -637,6 +641,8 @@ function makeQuestion(type) {
   return type === 'quiz' ? { ...common, options: ['Вариант 1', 'Вариант 2'], correctIndex: 0, points: 100, speedBonusPercent: 0 } : type === 'multi-quiz' ? { ...common, options: ['Вариант 1', 'Вариант 2', 'Вариант 3'], correctIndices: [0, 2], points: 100, speedBonusPercent: 0 } : type === 'poll' ? { ...common, options: ['Да', 'Нет'] } : type === 'scale' ? { ...common, maxValue: 5 } : type === 'word-cloud' ? { ...common, title: 'Какие слова приходят вам на ум?', timeSeconds: 45 } : { ...common, points: 0 };
 }
 document.querySelectorAll('[data-question-kind]').forEach((button) => button.addEventListener('click', () => { if (material.slides.length >= 150) return message('В материале может быть не более 150 слайдов.'); const result = window.editorSlideTools.insertQuestion(material.slides, selected, lastPresentationSlide, makeQuestion(button.dataset.questionKind)); material.slides = result.slides; selected = result.index; selectedElement = -1; activeTab = 'interactive'; changed(); render(); }));
+$('add-leaderboard-slide').addEventListener('click', () => { if (material.slides.length >= 150) return message('В материале может быть не более 150 слайдов.'); material.slides.splice(selected + 1, 0, { type: 'leaderboard', eyebrow: 'ИТОГИ', title: 'Рейтинг участников', body: 'Результаты обновляются во время проведения', design: current().design || 'academy', showPoints: true }); selected++; selectedElement = -1; selectedElements = []; activeTab = 'interactive'; changed(); render(); });
+$('show-points-on-slide').addEventListener('change', (event) => { current().showPoints = event.currentTarget.checked; changed(); render(); });
 function ensureElements() {
   const slide = current();
   if (slide.elements) return slide.elements;

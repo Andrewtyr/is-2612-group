@@ -128,10 +128,11 @@ async function refresh() {
     }
     }
     if (!welcome && connection.parentElement !== connectionButton.parentElement) connectionButton.before(connection);
-    box.querySelectorAll(':scope > .projector-statistics, :scope > .cloud-map, :scope > .cloud, :scope > .question-state').forEach((item) => item.remove());
+    box.querySelectorAll(':scope > .projector-statistics, :scope > .cloud-map, :scope > .cloud, :scope > .leaderboard-slide, :scope > .question-state').forEach((item) => item.remove());
     if (data.statistics) box.append(renderStatistics(data.slide, data.statistics));
     if (data.wordCloud.length) box.append(window.renderWordCloud(data.wordCloud));
-    if (data.leaderboard?.length) { const rank = document.createElement('div'); rank.className = 'cloud'; rank.append(make('h2', 'Рейтинг')); data.leaderboard.forEach((person) => rank.append(make('span', `${person.place}. ${person.name} — ${person.points}`))); box.append(rank); }
+    if (data.slide.type === 'leaderboard') box.append(window.renderLeaderboardSlide(data.leaderboard, { ratingEnabled: data.event.ratingEnabled, showPoints: window.showPointsOnSlide(data.slide) }));
+    else if (data.leaderboard?.length) { const rank = document.createElement('div'); rank.className = 'cloud'; rank.append(make('h2', 'Рейтинг')); data.leaderboard.forEach((person) => rank.append(make('span', `${person.place}. ${person.name} — ${person.points}`))); box.append(rank); }
     $('code').textContent = data.event.code;
     $('count').textContent = `${data.participantCount} участников`;
     $('qr').src ||= `/aag/api/live/${eventId}/qr`;
