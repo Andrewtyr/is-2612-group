@@ -57,15 +57,42 @@ function renderMaterials() {
   }
 }
 $('material-search').addEventListener('input', renderMaterials);
+async function prepareMaterialImport(input) {
+  if (input?.format !== 'aag-material-bundle-v1') return input;
+  if (!input.material || !Array.isArray(input.material.slides) || !Array.isArray(input.assets) || input.assets.length > 12) throw new Error('В файле повреждена презентация со снимками.');
+  const assets = new Map();
+  for (const asset of input.assets) {
+    if (!asset || typeof asset.key !== 'string' || !/^[a-z0-9_-]{1,40}$/i.test(asset.key) || !['image/png', 'image/jpeg'].includes(asset.mimeType) || typeof asset.base64 !== 'string' || !/^[A-Za-z0-9+/]+={0,2}$/.test(asset.base64) || asset.base64.length > 14_000_000 || assets.has(asset.key)) throw new Error('Один из снимков интерфейса повреждён.');
+    assets.set(asset.key, asset);
+  }
+  const material = structuredClone(input.material);
+  const referenced = [...new Set(material.slides.flatMap((slide) => (slide.elements ?? []).filter((element) => element.assetKey).map((element) => element.assetKey)))];
+  if (referenced.some((key) => !assets.has(key))) throw new Error('В презентации отсутствует снимок интерфейса.');
+  const uploaded = new Map();
+  for (const [index, key] of referenced.entries()) {
+    const asset = assets.get(key);
+    let bytes;
+    try { bytes = Uint8Array.from(atob(asset.base64), (character) => character.charCodeAt(0)); }
+    catch { throw new Error('Не удалось прочитать снимок интерфейса.'); }
+    if (bytes.length > 10 * mib) throw new Error('Снимок интерфейса больше 10 МБ.');
+    message(`Загружаем снимки интерфейса: ${index + 1} из ${referenced.length}…`);
+    const response = await fetch('/aag/api/assets', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': asset.mimeType, 'x-csrf-token': csrf }, body: bytes });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error ?? 'Не удалось загрузить снимок интерфейса.');
+    uploaded.set(key, result.asset.id);
+  }
+  for (const slide of material.slides) for (const element of slide.elements ?? []) if (element.assetKey) { element.assetId = uploaded.get(element.assetKey); delete element.assetKey; }
+  return material;
+}
 $('material-import').addEventListener('submit', async (event) => {
   event.preventDefault();
   const file = $('material-import-file').files?.[0];
   if (!file) return message('Выберите файл презентации .json.');
-  if (file.size > 900000) return message('Файл презентации слишком большой. Максимум 900 КБ.');
+  if (file.size > 16 * mib) return message('Файл презентации слишком большой. Максимум 16 МБ.');
   const button = $('material-import-button');
   button.disabled = true;
   try {
-    const material = JSON.parse(await file.text());
+    const material = await prepareMaterialImport(JSON.parse(await file.text()));
     if (!material || typeof material !== 'object' || Array.isArray(material) || !Array.isArray(material.slides)) throw new Error('В файле нет слайдов презентации.');
     const created = await api('/aag/api/materials', 'POST', material);
     location.href = `./editor.html?material=${created.material.id}`;
