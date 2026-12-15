@@ -57,6 +57,22 @@ function renderMaterials() {
   }
 }
 $('material-search').addEventListener('input', renderMaterials);
+$('material-import').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const file = $('material-import-file').files?.[0];
+  if (!file) return message('Выберите файл презентации .json.');
+  if (file.size > 900000) return message('Файл презентации слишком большой. Максимум 900 КБ.');
+  const button = $('material-import-button');
+  button.disabled = true;
+  try {
+    const material = JSON.parse(await file.text());
+    if (!material || typeof material !== 'object' || Array.isArray(material) || !Array.isArray(material.slides)) throw new Error('В файле нет слайдов презентации.');
+    const created = await api('/aag/api/materials', 'POST', material);
+    location.href = `./editor.html?material=${created.material.id}`;
+  } catch (issue) {
+    message(issue instanceof SyntaxError ? 'Не удалось прочитать файл .json. Проверьте формат презентации.' : issue.message);
+  } finally { button.disabled = false; }
+});
 $('show-archive').addEventListener('change', () => load().catch((issue) => message(issue.message)));
 $('library-logout').addEventListener('click', async () => { try { await api('/aag/api/auth/logout', 'POST'); csrf = null; location.href = './index.html'; } catch (issue) { message(issue.message); } });
 $('login-form').addEventListener('submit', async (event) => { event.preventDefault(); const form = event.currentTarget; try { const result = await api('/aag/api/auth/login', 'POST', Object.fromEntries(new FormData(form))); csrf = result.csrfToken; $('library-greeting').textContent = `Здравствуйте, ${result.user.displayName}`; form.reset(); await load(); message(''); } catch (issue) { message(issue.message); } });

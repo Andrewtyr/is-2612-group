@@ -142,6 +142,7 @@ async function showStart() {
     const selected = await api(`/aag/api/materials/${materialId}`);
     document.querySelector('#start-panel h1').textContent = selected.material.title;
     document.querySelector('#start-panel p').textContent = `${selected.material.slides.length} слайдов · ${selected.material.audience || 'Для занятий и мероприятий'}`;
+    $('rating-enabled').checked = selected.material.slides.some((slide) => slide.type === 'leaderboard') && selected.material.slides.some((slide) => ['quiz', 'multi-quiz'].includes(slide.type));
   }
   setPanels('start-panel');
 }
